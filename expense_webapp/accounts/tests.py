@@ -72,6 +72,7 @@ class AccountProfileTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, "accounts/password_change_form.html")
         self.assertContains(response, "<title>Change password — Spendly</title>")
+        self.assertNotContains(response, "/static/admin/")
         self.assertNotContains(response, "Django administration")
 
     def test_login_rejects_external_next_redirect(self):
