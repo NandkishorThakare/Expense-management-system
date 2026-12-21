@@ -2,7 +2,7 @@ services:
   - type: web
     name: spendly-demo
     runtime: python
-    plan: free
+    plan: 0.5c-512mb
     region: singapore
     buildCommand: pip install -r requirements.txt && python expense_webapp/manage.py collectstatic --no-input
     startCommand: python expense_webapp/manage.py migrate && gunicorn --chdir expense_webapp config.wsgi:application --bind 0.0.0.0:$PORT
@@ -21,9 +21,21 @@ services:
       - key: DJANGO_SECURE_SSL_REDIRECT
         value: "True"
       - key: DJANGO_EMAIL_BACKEND
-        value: django.core.mail.backends.console.EmailBackend
+        value: django.core.mail.backends.smtp.EmailBackend
       - key: SPENDLY_DEMO_MODE
+        value: "False"
+      - key: EMAIL_HOST
+        value: smtp.gmail.com
+      - key: EMAIL_PORT
+        value: "587"
+      - key: EMAIL_USE_TLS
         value: "True"
+      - key: EMAIL_HOST_USER
+        sync: false
+      - key: EMAIL_HOST_PASSWORD
+        sync: false
+      - key: DEFAULT_FROM_EMAIL
+        sync: false
       - key: DATABASE_URL
         fromDatabase:
           name: spendly-demo-db
@@ -33,5 +45,5 @@ databases:
   - name: spendly-demo-db
     databaseName: spendly_demo
     user: spendly_demo
-    plan: free
+    plan: 0.1c-256mb
     region: singapore

@@ -3,7 +3,7 @@ from decimal import Decimal
 from io import BytesIO
 
 from django.contrib.auth.models import User
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.utils import timezone
 from openpyxl import load_workbook
 
@@ -522,6 +522,14 @@ class ExpenseCalendarViewTests(TestCase):
 
 
 class AuthenticationTests(TestCase):
+    @override_settings(SPENDLY_DEMO_MODE=False)
+    def test_account_page_hides_demo_warning_for_user_deployment(self):
+        response = self.client.get("/accounts/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, "Public demo")
+        self.assertContains(response, "Create account")
+
     def test_private_pages_redirect_to_login(self):
         for path in (
             "/",

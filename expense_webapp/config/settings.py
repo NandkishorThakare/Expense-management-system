@@ -90,6 +90,10 @@ WSGI_APPLICATION = 'config.wsgi.application'
 # Database. Render supplies DATABASE_URL. SQLite remains the local default.
 DATABASE_URL = os.environ.get("DATABASE_URL")
 DB_ENGINE = os.environ.get("DB_ENGINE", "sqlite").strip().lower()
+if not DEBUG and not DATABASE_URL and DB_ENGINE == "sqlite":
+    raise ImproperlyConfigured(
+        "Configure DATABASE_URL or set DB_ENGINE=postgresql before production startup."
+    )
 if DATABASE_URL:
     DATABASES = {
         "default": dj_database_url.parse(
@@ -192,9 +196,38 @@ SPENDLY_DEMO_MODE = os.environ.get(
 
 
 # Email
-# https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
+# https://docs.djangoproject.com/en/5.2/topics/email/#topic-email-configuration
 
 EMAIL_BACKEND = os.environ.get(
     "DJANGO_EMAIL_BACKEND",
     "django.core.mail.backends.console.EmailBackend",
 )
+EMAIL_HOST = os.environ.get("EMAIL_HOST", "")
+EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
+EMAIL_USE_TLS = os.environ.get("EMAIL_USE_TLS", "false").strip().lower() in {
+    "1", "true", "yes", "on",
+}
+EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
+DEFAULT_FROM_EMAIL = os.environ.get(
+    "DEFAULT_FROM_EMAIL",
+    "webmaster@localhost" if DEBUG else "",
+)
+EMAIL_TIMEOUT = int(os.environ.get("EMAIL_TIMEOUT", "10"))
+
+if not DEBUG and EMAIL_BACKEND == "django.core.mail.backends.smtp.EmailBackend":
+    missing_email_settings = [
+        name
+        for name, value in (
+            ("EMAIL_HOST", EMAIL_HOST),
+            ("EMAIL_HOST_USER", EMAIL_HOST_USER),
+            ("EMAIL_HOST_PASSWORD", EMAIL_HOST_PASSWORD),
+            ("DEFAULT_FROM_EMAIL", DEFAULT_FROM_EMAIL),
+        )
+        if not value
+    ]
+    if missing_email_settings:
+        raise ImproperlyConfigured(
+            "Configure the following SMTP settings before production startup: "
+            + ", ".join(missing_email_settings)
+        )
