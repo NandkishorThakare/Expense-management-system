@@ -13,7 +13,7 @@ urlpatterns = [
     path(
         "password/change/",
         auth_views.PasswordChangeView.as_view(
-            template_name="registration/password_change_form.html",
+            template_name="accounts/password_change_form.html",
             success_url=reverse_lazy("profile"),
         ),
         name="password_change",

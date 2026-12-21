@@ -60,6 +60,20 @@ class AccountProfileTests(TestCase):
             authenticate(username="member", password="New-Strong-Pass-550!")
         )
 
+    def test_password_change_page_uses_spendly_account_template(self):
+        user = User.objects.create_user(
+            username="member",
+            password="Old-Password-932!",
+        )
+        self.client.force_login(user)
+
+        response = self.client.get("/accounts/password/change/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "accounts/password_change_form.html")
+        self.assertContains(response, "<title>Change password — Spendly</title>")
+        self.assertNotContains(response, "Django administration")
+
     def test_login_rejects_external_next_redirect(self):
         User.objects.create_user(
             username="member",
