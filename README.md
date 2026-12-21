@@ -1,0 +1,107 @@
+# Spendly — Personal Expense Manager
+
+Spendly is a Django web application for tracking personal expenses and income. It provides a dashboard for reviewing spending, managing budgets, and keeping finance records organized by account.
+
+## Features
+
+- Personal accounts with sign-up, login, profile, and password-management pages.
+- Add, edit, filter, and review expenses and income, including categories, dates, descriptions, and payment methods.
+- Dashboard totals and spending breakdowns for weekly, monthly, and yearly periods, with charts to compare categories and highlight the highest-spend category.
+- Monthly budgets, recurring bills, savings goals, and PDF/Excel reports.
+- Responsive interface for desktop and mobile browsers.
+- Per-user expense, category, budget, bill, and savings-goal records.
+
+## Technology
+
+- Python 3.12+
+- Django 5.2
+- SQLite for local development; PostgreSQL can be configured for deployment.
+- WhiteNoise for serving static assets in production.
+- Gunicorn as the production WSGI server.
+- ReportLab and openpyxl for PDF and Excel reports.
+
+## Project layout
+
+```text
+.
+├── expense_webapp/
+│   ├── accounts/             # Authentication and account views
+│   ├── assets/style.css      # Application styles
+│   ├── config/               # Django settings and URL/WSGI configuration
+│   ├── expenses/
+│   │   ├── migrations/       # Database schema migrations
+│   │   ├── templates/        # Dashboard, expense, and account templates
+│   │   ├── models.py         # Expenses, categories, budgets, bills, goals
+│   │   ├── views.py          # Application pages and report views
+│   │   └── tests.py          # Expense application tests
+│   └── manage.py             # Django management commands
+├── .env.example              # Example local environment configuration
+├── pytest.ini                # Pytest configuration
+├── render.yaml               # Render demo deployment Blueprint
+└── requirements.txt          # Python dependencies
+```
+
+## Run locally on Windows
+
+Run these commands from the project root in PowerShell:
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+Copy-Item .env.example .env
+```
+
+Edit `.env` and set `DB_ENGINE=sqlite` for the default local database. The example file includes PostgreSQL settings; use those only if you have configured a local PostgreSQL server. Keep `.env` private and do not commit it.
+
+Initialize the database and start the development server:
+
+```powershell
+python expense_webapp\manage.py migrate
+python expense_webapp\manage.py runserver
+```
+
+Open [http://127.0.0.1:8000/](http://127.0.0.1:8000/) in your browser and create an account. To create an administrator account for Django's admin site, run:
+
+```powershell
+python expense_webapp\manage.py createsuperuser
+```
+
+The local SQLite database is stored at `expense_webapp\db.sqlite3`. It is excluded from Git. Do not upload personal financial records to a public demo or third-party host.
+
+## Run tests and checks
+
+From the project root:
+
+```powershell
+python -m pytest -q
+python expense_webapp\manage.py check
+python expense_webapp\manage.py makemigrations --check --dry-run
+```
+
+## Deployment
+
+The included [Render Blueprint](render.yaml) describes a demo web service and PostgreSQL database. To deploy:
+
+1. Push this project to a Git repository connected to your Render account.
+2. In Render, create a new **Blueprint** and select that repository.
+3. Review the services and environment settings from `render.yaml`, then deploy.
+4. Open the public `onrender.com` address shown by Render after the deploy succeeds.
+
+The Blueprint enables demo mode and uses a free database plan. Free service/database availability and retention can change; confirm current limits in Render before deploying. Treat this as a demo only: do not enter real financial information. The local SQLite database is not migrated by this setup. Password-reset emails use the console email backend in the demo configuration and are not delivered to an inbox.
+
+## Environment variables
+
+The main deployment settings are:
+
+| Variable | Purpose |
+| --- | --- |
+| `DJANGO_SECRET_KEY` | Django signing key; required when debug mode is disabled. |
+| `DJANGO_DEBUG` | Enables or disables Django debug mode. |
+| `DJANGO_ALLOWED_HOSTS` | Comma-separated allowed host names. |
+| `DATABASE_URL` | Optional database connection URL; takes precedence when set. |
+| `DB_ENGINE` | Selects local `sqlite` or explicitly configured `postgresql` when `DATABASE_URL` is unset. |
+| `DJANGO_CSRF_TRUSTED_ORIGINS` | Comma-separated trusted HTTPS origins. |
+| `SPENDLY_DEMO_MODE` | Displays a warning that the hosted instance is for demo use. |
+
+Use environment variables or a private `.env` file for secrets. Never put real secrets or personal financial data in source control.
