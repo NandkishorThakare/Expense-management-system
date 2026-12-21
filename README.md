@@ -88,6 +88,8 @@ The included [Render Blueprint](render.yaml) describes a demo web service and Po
 3. Review the services and environment settings from `render.yaml`, then deploy.
 4. Open the public `onrender.com` address shown by Render after the deploy succeeds.
 
+**Important:** Spendly is a Django application and must run as a Render **Web Service**, not a **Static Site**. If the deploy log says `Publish directory build does not exist`, Render is trying to publish static files from a `build` folder; this project does not produce that folder. Create the service from the Blueprint above so Render uses the Python web service, build command, and Gunicorn start command in `render.yaml`. The Blueprint also pins Python 3.12.10; a deploy using Python 3.14 may not be using that Blueprint configuration.
+
 The Blueprint enables demo mode and uses a free database plan. Free service/database availability and retention can change; confirm current limits in Render before deploying. Treat this as a demo only: do not enter real financial information. The local SQLite database is not migrated by this setup. Password-reset emails use the console email backend in the demo configuration and are not delivered to an inbox.
 
 ## Environment variables
