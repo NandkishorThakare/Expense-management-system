@@ -33,8 +33,13 @@ class TransactionForm(forms.ModelForm):
             *[(name, name) for name in sorted(category_names, key=str.casefold)],
             ("__new__", "＋ Add a new category"),
         ]
-        if not self.is_bound and not self.instance.pk:
-            self.initial.setdefault("date", timezone.localdate())
+        if not self.instance.pk:
+            self.fields["date"].help_text = (
+                "Today's date is filled in automatically. Change it only when "
+                "entering an older expense."
+            )
+            if not self.is_bound:
+                self.initial.setdefault("date", timezone.localdate())
 
     class Meta:
         model = Expense

@@ -490,6 +490,8 @@ class ExpenseOwnershipTests(TestCase):
 
         self.assertNotIn("title", form.fields)
         self.assertEqual(form.initial["date"], timezone.localdate())
+        self.assertContains(response, 'value="' + timezone.localdate().isoformat() + '"')
+        self.assertContains(response, "filled in automatically")
         self.assertIn(("Food", "Food"), form.fields["category"].choices)
         self.assertIn(("__new__", "＋ Add a new category"), form.fields["category"].choices)
         self.assertContains(response, 'class="back-link" href="/expenses/"')
