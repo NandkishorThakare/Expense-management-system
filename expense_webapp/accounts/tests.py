@@ -10,6 +10,20 @@ User = get_user_model()
 
 
 class AccountProfileTests(TestCase):
+    def test_profile_has_a_visible_sign_out_action(self):
+        user = User.objects.create_user(
+            username="member",
+            password="Strong-Password-932!",
+        )
+        self.client.force_login(user)
+
+        response = self.client.get("/expenses/profile/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Finished for now?")
+        self.assertContains(response, 'action="/accounts/logout/"')
+        self.assertContains(response, ">Sign out</button>")
+
     def test_profile_updates_only_the_signed_in_user(self):
         user = User.objects.create_user(
             username="member",

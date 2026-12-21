@@ -160,6 +160,10 @@ body.dark .sidebar { background: rgba(24,27,54,.82); }
 .profile-copy strong, .profile-copy small { display: block; }
 .profile-copy strong { color: var(--ink); font-size: 12px; }
 .profile-copy small { margin-top: 3px; color: var(--muted); font-size: 10px; }
+.profile-account-actions { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+.profile-account-actions strong { color: var(--ink); font-size: 12px; }
+.profile-account-actions p { margin: 4px 0 0; color: var(--muted); font-size: 10px; }
+.profile-account-actions form { flex: 0 0 auto; }
 
 .main-content { width: min(1180px, calc(100% - 64px)); margin: 0 auto; padding: 34px 0 58px; }
 .topbar { min-height: 78px; display: flex; justify-content: space-between; align-items: flex-start; }
