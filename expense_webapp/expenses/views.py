@@ -13,6 +13,7 @@ from django.db.models import Q, Sum
 from django.core.paginator import Paginator
 from django.http import HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill
@@ -261,6 +262,102 @@ def home(request):
         "active_nav": "overview",
     }
     return render(request, "expenses/home.html", context)
+
+
+@login_required
+def notifications(request):
+    today = timezone.localdate()
+    month_start = _month_start(today.year, today.month)
+    next_month_start = _month_start(today.year, today.month, 1)
+    week_start = today - timedelta(days=today.weekday())
+    weekly_spent = Expense.objects.filter(
+        owner=request.user,
+        transaction_type=Expense.EXPENSE,
+        date__gte=week_start,
+        date__lte=today,
+    ).aggregate(total=Sum("amount"))["total"] or Decimal("0")
+    monthly_spent = Expense.objects.filter(
+        owner=request.user,
+        transaction_type=Expense.EXPENSE,
+        date__gte=month_start,
+        date__lt=next_month_start,
+    ).aggregate(total=Sum("amount"))["total"] or Decimal("0")
+    saved_budget = MonthlyBudget.objects.filter(
+        owner=request.user,
+        month=month_start,
+    ).first()
+    monthly_budget = saved_budget.amount if saved_budget else MONTHLY_BUDGET
+    weekly_guide = (monthly_budget / Decimal("4")).quantize(Decimal("0.01"))
+    alerts = []
+
+    if monthly_spent >= monthly_budget:
+        title = "Monthly budget exceeded" if monthly_spent > monthly_budget else "Monthly budget reached"
+        alerts.append({
+            "tone": "urgent",
+            "title": title,
+            "description": (
+                f"You've spent ₹{monthly_spent:,.2f} of your "
+                f"₹{monthly_budget:,.2f} monthly budget."
+            ),
+            "action_label": "Review budget",
+            "action_url": reverse("finance_settings"),
+        })
+    elif monthly_spent >= monthly_budget * Decimal("0.8"):
+        alerts.append({
+            "tone": "warning",
+            "title": "You're close to your monthly budget",
+            "description": (
+                f"You've used 80% or more of your ₹{monthly_budget:,.2f} budget. "
+                f"₹{monthly_budget - monthly_spent:,.2f} is left."
+            ),
+            "action_label": "Review budget",
+            "action_url": reverse("finance_settings"),
+        })
+
+    if weekly_spent > weekly_guide:
+        alerts.append({
+            "tone": "warning",
+            "title": "Weekly spending is above your guide",
+            "description": (
+                f"You've spent ₹{weekly_spent:,.2f} this week. Your weekly guide is "
+                f"₹{weekly_guide:,.2f} (one quarter of your monthly budget)."
+            ),
+            "action_label": "Review expenses",
+            "action_url": reverse("view_expenses"),
+        })
+
+    bills_due = RecurringBill.objects.filter(
+        owner=request.user,
+        is_active=True,
+        next_due__lte=today + timedelta(days=7),
+    ).order_by("next_due", "title")
+    for bill in bills_due:
+        if bill.next_due < today:
+            description = f"Overdue since {bill.next_due:%b %d}. Amount: ₹{bill.amount:,.2f}."
+            tone = "urgent"
+        elif bill.next_due == today:
+            description = f"Due today. Amount: ₹{bill.amount:,.2f}."
+            tone = "warning"
+        else:
+            description = f"Due {bill.next_due:%b %d}. Amount: ₹{bill.amount:,.2f}."
+            tone = "calm"
+        alerts.append({
+            "tone": tone,
+            "title": f"Bill reminder: {bill.title}",
+            "description": description,
+            "action_label": "View bills",
+            "action_url": reverse("recurring_bills"),
+        })
+
+    return render(request, "expenses/notifications.html", {
+        "demo_mode": settings.SPENDLY_DEMO_MODE,
+        "alerts": alerts,
+        "weekly_spent": weekly_spent,
+        "weekly_guide": weekly_guide,
+        "monthly_budget": monthly_budget,
+        "monthly_remaining": max(monthly_budget - monthly_spent, Decimal("0")),
+        "active_nav": "notifications",
+    })
 
 
 def _transaction_form_context(request, form):

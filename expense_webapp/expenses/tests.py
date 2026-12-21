@@ -199,6 +199,73 @@ class ExpensesHomeViewTests(TestCase):
         self.assertEqual(response.context["period_label"], str(today.year))
 
 
+class NotificationsViewTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(username="alerts", password="Strong-Password-932!")
+        self.client.force_login(self.user)
+        self.today = timezone.localdate()
+        self.month_start = self.today.replace(day=1)
+        MonthlyBudget.objects.create(
+            owner=self.user,
+            month=self.month_start,
+            amount=Decimal("1000.00"),
+        )
+
+    def test_weekly_guide_alert_explains_how_it_is_calculated(self):
+        Expense.objects.create(
+            owner=self.user,
+            title="Groceries",
+            category="Food",
+            amount=Decimal("300.00"),
+            date=self.today,
+        )
+
+        response = self.client.get("/expenses/notifications/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["weekly_guide"], Decimal("250.00"))
+        self.assertEqual(
+            [alert["title"] for alert in response.context["alerts"]],
+            ["Weekly spending is above your guide"],
+        )
+        self.assertContains(response, "one quarter of your monthly budget")
+
+    def test_monthly_budget_exceeded_alert_is_shown(self):
+        Expense.objects.create(
+            owner=self.user,
+            title="Rent",
+            category="Housing",
+            amount=Decimal("1100.00"),
+            date=self.today,
+        )
+
+        response = self.client.get("/expenses/notifications/")
+
+        titles = [alert["title"] for alert in response.context["alerts"]]
+        self.assertIn("Monthly budget exceeded", titles)
+        self.assertIn("Weekly spending is above your guide", titles)
+
+    def test_bill_due_within_a_week_appears_as_a_reminder(self):
+        RecurringBill.objects.create(
+            owner=self.user,
+            title="Internet",
+            category="Utilities",
+            amount=Decimal("75.00"),
+            next_due=self.today + timedelta(days=3),
+        )
+
+        response = self.client.get("/expenses/notifications/")
+
+        self.assertContains(response, "Bill reminder: Internet")
+        self.assertContains(response, "Due")
+
+    def test_no_alerts_show_a_simple_all_caught_up_message(self):
+        response = self.client.get("/expenses/notifications/")
+
+        self.assertEqual(response.context["alerts"], [])
+        self.assertContains(response, "You’re all caught up!")
+
+
 class AuthenticationTests(TestCase):
     def test_private_pages_redirect_to_login(self):
         for path in (
@@ -207,6 +274,7 @@ class AuthenticationTests(TestCase):
             "/expenses/add/",
             "/expenses/all/",
             "/expenses/settings/",
+            "/expenses/notifications/",
             "/expenses/recurring/",
             "/expenses/goals/",
             "/expenses/profile/",

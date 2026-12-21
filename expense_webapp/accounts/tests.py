@@ -30,9 +30,12 @@ class AccountProfileTests(TestCase):
                 "last_name": "Patel",
                 "email": "asha@example.com",
             },
+            follow=True,
         )
 
         self.assertRedirects(response, "/expenses/profile/")
+        self.assertContains(response, "Profile saved. Your updated details are shown below.")
+        self.assertContains(response, "asha@example.com")
         user.refresh_from_db()
         other_user.refresh_from_db()
         self.assertEqual(user.first_name, "Asha")
