@@ -1,0 +1,60 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Finance settings — Spendly</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'style.css' %}">
+</head>
+<body>
+  <div class="app-shell">
+    {% include "expenses/partials/sidebar.html" %}
+    <main class="main-content">
+      <header class="topbar"><div><p class="eyebrow">Make it yours</p><h1>Finance settings</h1><p class="page-intro">Set your monthly limit, categories and payment methods.</p></div><div class="header-actions"><form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="logout-button header-logout" type="submit">Sign out</button></form></div></header>
+      {% if notice %}<div class="success-notice">{{ notice }}</div>{% endif %}
+      <section class="settings-grid">
+        <article class="panel settings-card">
+          <div class="panel-header"><div><p class="eyebrow">Plan ahead</p><h2>Monthly budget</h2></div><span class="settings-icon">₹</span></div>
+          <p class="page-intro settings-description">Set a spending limit for {{ month|date:"F Y" }}. Budget alerts appear on your overview.</p>
+          <form method="get" class="month-picker"><label for="settings-month">Choose month</label><input id="settings-month" type="month" name="month" value="{{ month|date:'Y-m' }}"><button class="secondary-button" type="submit">Change</button></form>
+          <form method="post" class="finance-form">
+            {% csrf_token %}<input type="hidden" name="action" value="budget">
+            <label for="{{ budget_form.amount.id_for_label }}">Monthly budget (INR)</label>{{ budget_form.amount }}
+            {% for error in budget_form.amount.errors %}<p class="field-errors">{{ error }}</p>{% endfor %}
+            <button class="submit-button" type="submit">Save budget</button>
+          </form>
+        </article>
+        <article class="panel settings-card">
+          <div class="panel-header"><div><p class="eyebrow">Organize</p><h2>Your categories</h2></div><span class="settings-icon">◈</span></div>
+          <form method="post" class="inline-create">{% csrf_token %}<input type="hidden" name="action" value="category">{{ category_form.name }}{{ category_form.transaction_type }}<button class="secondary-button" type="submit">Add</button></form>
+          {% for error in category_form.name.errors %}<p class="field-errors">{{ error }}</p>{% endfor %}
+          <div class="settings-list">
+            {% for category in categories %}
+            <div class="settings-list-row"><span><i class="category-dot" style="background:var(--green)"></i>{{ category.name }}</span><span class="category-pill">{{ category.get_transaction_type_display }}</span><form method="post">{% csrf_token %}<input type="hidden" name="action" value="delete_category"><input type="hidden" name="category_id" value="{{ category.id }}"><button class="delete-button" aria-label="Remove {{ category.name }}">×</button></form></div>
+            {% empty %}<p class="list-empty">Your saved categories will appear here. Any category can be entered directly on an expense.</p>{% endfor %}
+          </div>
+        </article>
+        <article class="panel settings-card">
+          <div class="panel-header"><div><p class="eyebrow">How you pay</p><h2>Payment methods</h2></div><span class="settings-icon">↗</span></div>
+          <form method="post" class="inline-create">{% csrf_token %}<input type="hidden" name="action" value="payment">{{ payment_form.name }}<button class="secondary-button" type="submit">Add</button></form>
+          {% for error in payment_form.name.errors %}<p class="field-errors">{{ error }}</p>{% endfor %}
+          <div class="settings-list">
+            {% for method in payment_methods %}
+            <div class="settings-list-row"><span>{{ method.name }}</span><form method="post">{% csrf_token %}<input type="hidden" name="action" value="delete_payment"><input type="hidden" name="payment_id" value="{{ method.id }}"><button class="delete-button" aria-label="Remove {{ method.name }}">×</button></form></div>
+            {% empty %}<p class="list-empty">Add your personal payment methods here.</p>{% endfor %}
+          </div>
+          <p class="list-empty">UPI, cash, cards, and bank transfer are available on every expense.</p>
+        </article>
+        <article class="panel settings-card">
+          <div class="panel-header"><div><p class="eyebrow">Your account</p><h2>Profile & security</h2></div><span class="settings-icon">◎</span></div>
+          <p class="page-intro settings-description">Signed in as <strong>{{ request.user.username }}</strong>. Update your contact details and name.</p>
+          <a class="primary-button profile-link" href="{% url 'profile' %}">Edit your profile →</a>
+        </article>
+      </section>
+    </main>
+  </div>
+  {% include "expenses/partials/theme_script.html" %}
+</body>
+</html>

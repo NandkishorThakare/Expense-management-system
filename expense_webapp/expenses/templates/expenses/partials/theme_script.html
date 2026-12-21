@@ -1,0 +1,7 @@
+<script>
+  function toggleTheme() {
+    document.body.classList.toggle("dark");
+    localStorage.setItem("spendly-theme", document.body.classList.contains("dark") ? "dark" : "light");
+  }
+  if (localStorage.getItem("spendly-theme") === "dark") document.body.classList.add("dark");
+</script>

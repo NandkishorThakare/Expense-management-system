@@ -1,0 +1,56 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% if editing %}Edit{% else %}Add{% endif %} expense — Spendly</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'style.css' %}">
+</head>
+<body>
+  <main class="form-page">
+    <div class="form-topbar">
+      <a class="brand" href="{% url 'home' %}"><span class="brand-mark"><span></span><span></span><span></span></span><span>Spendly</span></a>
+      <a class="back-link" href="{% url 'home' %}"><span aria-hidden="true">←</span><span>Back to overview</span></a>
+    </div>
+    <section class="form-card">
+      <div class="expense-form-heading">
+        <span class="expense-form-icon" aria-hidden="true">₹</span>
+        <div>
+          <p class="eyebrow">{% if editing %}A quick update{% else %}A little more clarity{% endif %}</p>
+          <h1>{% if editing %}Edit expense{% else %}Add an expense{% endif %}</h1>
+          <p class="page-intro">Amounts are in Indian rupees. Your date starts as today.</p>
+        </div>
+      </div>
+      <form method="post" class="finance-form">
+        {% csrf_token %}
+        {% for field in form %}
+        {% if field.name != "new_category" %}
+        <div class="form-field {% if field.name == 'transaction_type' or field.name == 'amount' or field.name == 'date' or field.name == 'category' %}form-field-half{% endif %} {% if field.name == 'description' %}form-field-wide{% endif %}">
+        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {% if field.name == "category" %}<div class="new-category-field" id="new-category-field" {% if form.category.value != "__new__" %}hidden{% endif %}><label for="{{ form.new_category.id_for_label }}">{{ form.new_category.label }}</label>{{ form.new_category }}{% for error in form.new_category.errors %}<p class="field-errors">{{ error }}</p>{% endfor %}</div>{% endif %}
+        {% if field.name == "payment_method" %}<datalist id="payment-options">{% for method in payment_methods %}<option value="{{ method }}">{% endfor %}</datalist>{% endif %}
+        {% for error in field.errors %}<p class="field-errors">{{ error }}</p>{% endfor %}
+        </div>
+        {% endif %}
+        {% endfor %}
+        <button class="submit-button save-expense-button" type="submit"><span>{% if editing %}Save changes{% else %}Save expense{% endif %}</span><span aria-hidden="true">→</span></button>
+      </form>
+      <p class="expense-form-footnote"><span aria-hidden="true">✓</span> Your expense is saved privately to your account.</p>
+    </section>
+  </main>
+  <script>
+    const categorySelect = document.getElementById("id_category");
+    const newCategoryField = document.getElementById("new-category-field");
+    function syncNewCategoryField() {
+      newCategoryField.hidden = categorySelect.value !== "__new__";
+    }
+    categorySelect.addEventListener("change", syncNewCategoryField);
+    syncNewCategoryField();
+  </script>
+</body>
+</html>

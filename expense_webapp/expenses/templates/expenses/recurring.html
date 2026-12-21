@@ -1,0 +1,57 @@
+{% load static finance_tags %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Recurring bills — Spendly</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'style.css' %}">
+</head>
+<body>
+  <div class="app-shell">
+    {% include "expenses/partials/sidebar.html" %}
+    <main class="main-content">
+      <header class="topbar"><div><p class="eyebrow">Never miss a payment</p><h1>Recurring & reminders</h1><p class="page-intro">Keep regular bills and income on your radar.</p></div><div class="header-actions"><form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="logout-button header-logout" type="submit">Sign out</button></form></div></header>
+      <section class="summary-grid recurring-summary">
+        <article class="summary-card"><div class="card-heading"><span>Active schedules</span></div><strong class="big-value">{{ bills.count }}</strong><p>Recurring expenses</p></article>
+        <article class="summary-card"><div class="card-heading"><span>Overdue</span></div><strong class="big-value">{{ overdue_count }}</strong><p>Past their due date</p></article>
+        <article class="summary-card"><div class="card-heading"><span>Due this week</span></div><strong class="big-value">{{ due_soon_count }}</strong><p>Coming up in seven days</p></article>
+      </section>
+      <section class="content-grid recurring-grid">
+        <article class="panel">
+          <div class="panel-header"><div><p class="eyebrow">Your schedule</p><h2>Bills & recurring income</h2></div></div>
+          <div class="recurring-list">
+            {% for bill in bills %}
+            <article class="recurring-row">
+              <span class="category-icon">{% if bill.transaction_type == "income" %}↗{% else %}{{ bill.category|slice:":1"|upper }}{% endif %}</span>
+              <div class="recurring-copy"><strong>{{ bill.title }}</strong><span>{{ bill.category }} · {{ bill.get_frequency_display }} · {{ bill.payment_method }}</span></div>
+              <div class="recurring-due"><strong>{{ bill.amount|inr }}</strong><span>{% if bill.is_active %}{% if bill.next_due < today %}Overdue · {% endif %}Due {{ bill.next_due|date:"M j, Y" }}{% else %}Paused{% endif %}</span></div>
+              <div class="row-actions">
+                {% if bill.is_active %}<form method="post" action="{% url 'recurring_bill_action' bill.id 'pay' %}">{% csrf_token %}<button class="secondary-button" type="submit">Record</button></form>{% endif %}
+                <form method="post" action="{% url 'recurring_bill_action' bill.id 'toggle' %}">{% csrf_token %}<button class="secondary-button" type="submit">{% if bill.is_active %}Pause{% else %}Resume{% endif %}</button></form>
+                <form method="post" action="{% url 'recurring_bill_action' bill.id 'delete' %}">{% csrf_token %}<button class="delete-button" aria-label="Delete {{ bill.title }}">×</button></form>
+              </div>
+            </article>
+            {% empty %}<div class="empty-state"><span class="empty-illustration">↻</span><strong>No recurring schedules yet</strong><span>Add a bill below to start tracking reminders.</span></div>{% endfor %}
+          </div>
+        </article>
+        <article class="panel settings-card">
+          <div class="panel-header"><div><p class="eyebrow">Set it once</p><h2>Add a recurring item</h2></div></div>
+          <form method="post" class="finance-form">
+            {% csrf_token %}
+            {% for field in form %}
+            <label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}
+            {% if field.name == "category" %}<datalist id="category-options">{% for category in categories %}<option value="{{ category }}">{% endfor %}</datalist>{% endif %}
+            {% if field.name == "payment_method" %}<datalist id="payment-options">{% for method in payment_methods %}<option value="{{ method }}">{% endfor %}</datalist>{% endif %}
+            {% for error in field.errors %}<p class="field-errors">{{ error }}</p>{% endfor %}
+            {% endfor %}
+            <button class="submit-button" type="submit">Save schedule</button>
+          </form>
+        </article>
+      </section>
+    </main>
+  </div>
+  {% include "expenses/partials/theme_script.html" %}
+</body>
+</html>

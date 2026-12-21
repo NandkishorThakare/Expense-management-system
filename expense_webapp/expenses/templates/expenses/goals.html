@@ -1,0 +1,47 @@
+{% load static finance_tags %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Savings goals — Spendly</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'style.css' %}">
+</head>
+<body>
+  <div class="app-shell">
+    {% include "expenses/partials/sidebar.html" %}
+    <main class="main-content">
+      <header class="topbar"><div><p class="eyebrow">Little by little</p><h1>Your savings goals</h1><p class="page-intro">Give the things you’re saving for a name and a plan.</p></div><div class="header-actions"><form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="logout-button header-logout" type="submit">Sign out</button></form></div></header>
+      <section class="content-grid goal-layout">
+        <div class="goal-grid">
+          {% for item in goals %}
+          <article class="panel goal-card">
+            <div class="panel-header"><div><p class="eyebrow">Savings goal</p><h2>{{ item.goal.title }}</h2></div><form method="post" action="{% url 'savings_goal_action' item.goal.id 'delete' %}">{% csrf_token %}<button class="delete-button" aria-label="Delete {{ item.goal.title }}">×</button></form></div>
+            <div class="goal-amounts"><strong>{{ item.goal.saved_amount|inr }}</strong><span>of {{ item.goal.target_amount|inr }}</span></div>
+            <div class="goal-track"><span style="width:{{ item.percentage }}%"></span></div>
+            <div class="goal-foot"><span>{{ item.percentage }}% there</span>{% if item.goal.target_date %}<span>Target {{ item.goal.target_date|date:"M Y" }}</span>{% endif %}</div>
+            <p class="goal-remaining">{{ item.remaining|inr }} left to go</p>
+            <form method="post" action="{% url 'savings_goal_action' item.goal.id 'contribute' %}" class="inline-create">{% csrf_token %}<input type="number" name="amount" min="0.01" step="0.01" placeholder="Contribution in INR" aria-label="Contribution amount for {{ item.goal.title }}" required><button class="secondary-button" type="submit">Add savings</button></form>
+          </article>
+          {% empty %}
+          <article class="panel goal-empty"><div class="empty-state"><span class="empty-illustration">◎</span><strong>Start with something you’re excited about</strong><span>Create your first goal and celebrate each step forward.</span></div></article>
+          {% endfor %}
+        </div>
+        <article class="panel settings-card goal-form-card">
+          <div class="panel-header"><div><p class="eyebrow">Make it real</p><h2>Create a goal</h2></div></div>
+          <form method="post" class="finance-form">
+            {% csrf_token %}<input type="hidden" name="action" value="create">
+            {% for field in form %}
+            <label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}
+            {% for error in field.errors %}<p class="field-errors">{{ error }}</p>{% endfor %}
+            {% endfor %}
+            <button class="submit-button" type="submit">Create savings goal</button>
+          </form>
+        </article>
+      </section>
+    </main>
+  </div>
+  {% include "expenses/partials/theme_script.html" %}
+</body>
+</html>

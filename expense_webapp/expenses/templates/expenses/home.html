@@ -1,0 +1,92 @@
+{% load static finance_tags %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Overview — Spendly</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'style.css' %}">
+</head>
+<body>
+  <div class="app-shell">
+    {% include "expenses/partials/sidebar.html" %}
+    <main class="main-content">
+      <header class="topbar">
+        <div><p class="eyebrow">Your money, in focus</p><h1>Welcome, {{ request.user.first_name|default:request.user.username }}</h1><p class="page-intro">Here’s your personal finance overview.</p></div>
+        <div class="header-actions"><form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="logout-button header-logout" type="submit">Sign out</button></form><a class="secondary-button export-shortcut" href="{% url 'export_excel' %}?from={{ month_start|date:'Y-m-d' }}&to={{ month_end|date:'Y-m-d' }}">↓ Export</a><a class="primary-button" href="{% url 'add_expense' %}">＋ Add expense</a></div>
+      </header>
+      {% if demo_mode %}<div class="demo-warning" role="note"><strong>Public demo — don’t enter real financial information.</strong><span>This demo uses temporary hosting and data may be deleted.</span></div>{% endif %}
+      <section class="dashboard-controls">
+        <form method="get" class="month-picker">
+          <label for="dashboard-period">Period</label>
+          <select id="dashboard-period" name="period">
+            <option value="week" {% if selected_period == "week" %}selected{% endif %}>This week</option>
+            <option value="month" {% if selected_period == "month" %}selected{% endif %}>Monthly</option>
+            <option value="year" {% if selected_period == "year" %}selected{% endif %}>Yearly</option>
+          </select>
+          {% if selected_period == "month" %}<label for="dashboard-month">Month</label><input id="dashboard-month" type="month" name="month" value="{{ selected_month }}">{% endif %}
+          <button class="secondary-button" type="submit">Update</button>
+        </form>
+      </section>
+      {% if budget_alert %}<div class="budget-alert" role="status"><span>!</span><div><strong>Budget heads-up</strong><p>{{ budget_alert }}</p></div><a href="{% url 'finance_settings' %}?month={{ selected_month }}">Adjust budget →</a></div>{% endif %}
+      <section class="summary-grid" aria-label="Monthly summary">
+        <article class="summary-card balance-card"><div class="card-heading"><span>Period balance</span><span class="trend {% if remaining_balance >= 0 %}trend-calm{% endif %}">{{ period_label }}</span></div><strong class="big-value">{{ remaining_balance|inr }}</strong><p>Income minus expenses for this period</p><div class="progress-track"><span style="width:{{ budget_percentage }}%"></span></div><div class="balance-foot"><span>Monthly budget used</span><strong>{{ budget_percentage }}%</strong></div></article>
+        <article class="summary-card"><div class="card-heading"><span>Total income</span><span class="summary-icon income-icon">↗</span></div><strong class="big-value">{{ period_income|inr }}</strong><p>{{ income_count }} income entr{{ income_count|pluralize:"y,ies" }} in this period</p><div class="stat-foot"><span class="stat-dot"></span>Money coming in</div></article>
+        <article class="summary-card"><div class="card-heading"><span>Total expenses</span><span class="summary-icon">↘</span></div><strong class="big-value">{{ period_spent|inr }}</strong><p>Total spent · {{ period_label }}</p><div class="mini-progress"><span style="width:{{ budget_percentage }}%"></span></div></article>
+      </section>
+      <section class="content-grid">
+        <article class="panel chart-panel"><div class="panel-header"><div><p class="eyebrow">Spending trends</p><h2>Six-month overview</h2></div><span class="period-label">{{ current_month_label }}</span></div><div class="chart-summary"><strong>{{ calendar_month_spent|inr }}</strong><span>expenses this month</span></div>
+          <div class="bar-chart" role="img" aria-label="Monthly expenses for the last six months"><div class="bars">{% for month in monthly_trend %}<div class="bar-column {% if month.is_current %}current-month{% endif %}" title="{{ month.label }}: {{ month.amount|inr }}"><span class="bar-value" style="height:{% if month.height %}{{ month.height }}{% else %}2{% endif %}%"></span><small class="{% if month.is_current %}current-label{% endif %}">{{ month.label }}</small></div>{% endfor %}</div></div>
+        </article>
+        <article class="panel categories-panel"><div class="panel-header"><div><p class="eyebrow">Your habits</p><h2>Where it goes</h2></div><span class="category-count">{{ category_breakdown|length }} categor{{ category_breakdown|length|pluralize:"y,ies" }}</span></div>
+          {% if top_spending_category %}<div class="top-category-callout"><span class="top-category-icon">↗</span><span><small>Most spent on · {{ period_label }}</small><strong>{{ top_spending_category.category }}</strong></span><b>{{ top_spending_category.amount|inr }}</b></div>{% endif %}
+          {% if category_breakdown %}
+          <div class="spending-pie-layout">
+            <div class="spending-donut" role="img" aria-label="Category spending pie chart for {{ period_label }}" style="--pie-chart:conic-gradient({{ category_chart_gradient }});">
+              <div class="spending-donut-center"><small>Total expenses</small><strong>{{ period_spent|inr }}</strong></div>
+            </div>
+            <div class="category-list">{% for item in category_breakdown %}<div class="category-row {% if item.is_highest %}category-row-highest{% endif %}"><div class="category-meta"><span class="category-name"><i class="category-dot" style="background:{{ item.color }}"></i>{{ item.category }}{% if item.is_highest %}<em>Highest</em>{% endif %}</span><strong>{{ item.amount|inr }}</strong></div><div class="category-track"><span style="width:{{ item.percentage }}%;background:{{ item.color }}"></span></div><small>{{ item.percentage }}% of {{ selected_period }} expenses</small></div>{% endfor %}</div>
+          </div>
+          {% else %}<div class="empty-state"><span class="empty-illustration">↗</span><strong>Your breakdown starts here</strong><span>Add an expense to explore your spending.</span></div>{% endif %}
+        </article>
+      </section>
+      <section class="content-grid dashboard-lower">
+        <article class="panel insight-panel"><div class="panel-header"><div><p class="eyebrow">Your financial pulse</p><h2>A little insight</h2></div><span class="summary-icon">✳</span></div><p class="insight-copy">{{ insight }}</p><div class="insight-metrics"><span>Income · period<strong>{{ period_income|inr }}</strong></span><span>Expenses · period<strong>{{ period_spent|inr }}</strong></span><span>Left in monthly budget<strong>{{ budget_remaining|inr }}</strong></span></div></article>
+        <article class="panel goal-summary-panel"><div class="panel-header"><div><p class="eyebrow">Big plans, steady progress</p><h2>Savings goals</h2></div><a class="text-link" href="{% url 'savings_goals' %}">View all →</a></div>{% for item in goals %}<div class="goal-summary-row"><div class="category-meta"><strong>{{ item.goal.title }}</strong><span>{{ item.percentage }}%</span></div><div class="goal-track"><span style="width:{{ item.percentage }}%"></span></div><small>{{ item.goal.saved_amount|inr }} of {{ item.goal.target_amount|inr }}</small></div>{% empty %}<div class="empty-state compact-empty"><strong>No goals yet</strong><span>Give your savings a destination.</span><a class="text-link" href="{% url 'savings_goals' %}">Create a savings goal →</a></div>{% endfor %}</article>
+      </section>
+      <section class="content-grid dashboard-lower">
+        <article class="panel activity-panel"><div class="panel-header"><div><p class="eyebrow">The latest</p><h2>Recent expenses</h2></div><a class="text-link" href="{% url 'view_expenses' %}">All expenses →</a></div><div class="transaction-list">{% for expense in expenses %}<div class="transaction"><div class="category-icon">{% if expense.transaction_type == "income" %}↗{% else %}{{ expense.category|slice:":1"|upper }}{% endif %}</div><div class="transaction-name"><strong>{{ expense.category }}</strong><span>{{ expense.date|date:"M d, Y" }} · {{ expense.payment_method }}</span></div><strong class="amount {% if expense.transaction_type == 'income' %}income-amount{% endif %}">{% if expense.transaction_type == "income" %}+{% else %}−{% endif %}{{ expense.amount|inr }}</strong></div>{% empty %}<div class="empty-state"><span class="empty-illustration">＋</span><strong>No expenses yet</strong><span>Add income or expenses to see your history.</span><a class="text-link" href="{% url 'add_expense' %}">Add an expense →</a></div>{% endfor %}</div></article>
+        <article class="panel upcoming-panel"><div class="panel-header"><div><p class="eyebrow">Plan ahead</p><h2>Upcoming bills</h2></div><a class="text-link" href="{% url 'recurring_bills' %}">Manage →</a></div>{% for bill in upcoming_bills %}<div class="bill-summary-row"><span class="category-icon">{{ bill.category|slice:":1"|upper }}</span><div><strong>{{ bill.title }}</strong><small>Due {{ bill.next_due|date:"M d" }}</small></div><strong>{{ bill.amount|inr }}</strong></div>{% empty %}<div class="empty-state compact-empty"><strong>Nothing due soon</strong><span>Set recurring reminders for rent, subscriptions and paydays.</span><a class="text-link" href="{% url 'recurring_bills' %}">Set a reminder →</a></div>{% endfor %}</article>
+      </section>
+    </main>
+  </div>
+  {% include "expenses/partials/theme_script.html" %}
+  <div class="command-palette" id="commandPalette" role="dialog" aria-modal="true" aria-label="Quick navigation">
+    <div class="command-box">
+      <input id="commandSearch" type="search" placeholder="Jump to a page or action…" autocomplete="off">
+      <nav class="command-list">
+        <a href="{% url 'add_expense' %}"><span>Add expense</span><kbd>+N</kbd></a>
+        <a href="{% url 'view_expenses' %}"><span>View expenses</span><kbd>E</kbd></a>
+        <a href="{% url 'finance_settings' %}"><span>Budgets & settings</span><kbd>B</kbd></a>
+        <a href="{% url 'savings_goals' %}"><span>Savings goals</span><kbd>G</kbd></a>
+      </nav>
+    </div>
+  </div>
+  <script>
+    const palette = document.getElementById("commandPalette");
+    const commandSearch = document.getElementById("commandSearch");
+    document.addEventListener("keydown", function(event) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        palette.classList.toggle("open");
+        if (palette.classList.contains("open")) commandSearch.focus();
+      }
+      if (event.key === "Escape") palette.classList.remove("open");
+    });
+    palette.addEventListener("click", function(event) {
+      if (event.target === palette) palette.classList.remove("open");
+    });
+  </script>
+</body>
+</html>

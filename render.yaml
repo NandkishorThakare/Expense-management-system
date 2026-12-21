@@ -1,0 +1,37 @@
+services:
+  - type: web
+    name: spendly-demo
+    runtime: python
+    plan: free
+    region: singapore
+    buildCommand: pip install -r requirements.txt && python expense_webapp/manage.py collectstatic --no-input
+    startCommand: python expense_webapp/manage.py migrate && gunicorn --chdir expense_webapp config.wsgi:application --bind 0.0.0.0:$PORT
+    healthCheckPath: /accounts/
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.10
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DJANGO_DEBUG
+        value: "False"
+      - key: DJANGO_ALLOWED_HOSTS
+        value: .onrender.com
+      - key: DJANGO_CSRF_TRUSTED_ORIGINS
+        value: https://*.onrender.com
+      - key: DJANGO_SECURE_SSL_REDIRECT
+        value: "True"
+      - key: DJANGO_EMAIL_BACKEND
+        value: django.core.mail.backends.console.EmailBackend
+      - key: SPENDLY_DEMO_MODE
+        value: "True"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: spendly-demo-db
+          property: connectionString
+
+databases:
+  - name: spendly-demo-db
+    databaseName: spendly_demo
+    user: spendly_demo
+    plan: free
+    region: singapore
