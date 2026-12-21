@@ -6,6 +6,7 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 from django.conf import settings
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import IntegrityError
 from django.db import transaction
@@ -26,13 +27,25 @@ from reportlab.pdfbase.ttfonts import TTFont
 
 from .forms import (
     CategoryForm,
+    EssentialExpenseForm,
+    EssentialPlanForm,
     MonthlyBudgetForm,
     PaymentMethodForm,
     RecurringBillForm,
     SavingsGoalForm,
     TransactionForm,
 )
-from .models import Category, Expense, MonthlyBudget, PaymentMethod, RecurringBill, SavingsGoal
+from .models import (
+    Category,
+    EssentialExpense,
+    EssentialExpenseCoverage,
+    EssentialPlan,
+    Expense,
+    MonthlyBudget,
+    PaymentMethod,
+    RecurringBill,
+    SavingsGoal,
+)
 
 
 MONTHLY_BUDGET = Decimal("50000.00")
@@ -44,6 +57,70 @@ def _month_start(year, month, offset=0):
     month_index = year * 12 + month - 1 + offset
     shifted_year, shifted_month = divmod(month_index, 12)
     return date(shifted_year, shifted_month + 1, 1)
+
+
+def _essential_plan_summary(owner, month_start, today=None):
+    today = today or timezone.localdate()
+    plan = EssentialPlan.objects.filter(owner=owner).first()
+    monthly_income = plan.monthly_income if plan else Decimal("90000.00")
+    expenses = list(
+        EssentialExpense.objects.filter(owner=owner, is_active=True)
+    )
+    monthly_reserve = sum(
+        (expense.monthly_amount for expense in expenses),
+        Decimal("0"),
+    )
+    covered_ids = set(
+        EssentialExpenseCoverage.objects.filter(
+            essential_expense__in=expenses,
+            month=month_start,
+        ).values_list("essential_expense_id", flat=True)
+    )
+    days_in_month = calendar.monthrange(month_start.year, month_start.month)[1]
+    expense_rows = []
+    for expense in expenses:
+        due_date = None
+        due_state = ""
+        if expense.reminder_day:
+            due_date = date(
+                month_start.year,
+                month_start.month,
+                min(expense.reminder_day, days_in_month),
+            )
+            if month_start.year == today.year and month_start.month == today.month:
+                if due_date < today:
+                    due_state = "overdue"
+                elif due_date <= today + timedelta(days=7):
+                    due_state = "soon"
+        expense_rows.append({
+            "expense": expense,
+            "covered": expense.pk in covered_ids,
+            "due_date": due_date,
+            "due_state": due_state,
+        })
+
+    covered_total = sum(
+        (
+            row["expense"].monthly_amount
+            for row in expense_rows
+            if row["covered"]
+        ),
+        Decimal("0"),
+    )
+    return {
+        "plan": plan,
+        "monthly_income": monthly_income,
+        "monthly_reserve": monthly_reserve,
+        "covered_total": covered_total,
+        "remaining_after_essentials": monthly_income - monthly_reserve,
+        "uncovered_reserve": max(monthly_reserve - covered_total, Decimal("0")),
+        "essentials": expense_rows,
+        "essential_count": len(expense_rows),
+        "due_essentials": [
+            row for row in expense_rows
+            if row["due_state"] and not row["covered"]
+        ],
+    }
 
 
 def _selected_month(request):
@@ -178,6 +255,7 @@ def home(request):
     top_spending_category = category_breakdown[0] if category_breakdown else None
     monthly_budget = MonthlyBudget.objects.filter(owner=request.user, month=month_start).first()
     budget_amount = monthly_budget.amount if monthly_budget else MONTHLY_BUDGET
+    essential_summary = _essential_plan_summary(request.user, month_start, today)
     budget_percentage = round(float(month_spent / budget_amount * 100), 1) if budget_amount else 0
     if selected_period == "month" and last_month_spent and month_spent != last_month_spent:
         month_change = round(float((month_spent - last_month_spent) / last_month_spent * 100), 1)
@@ -259,6 +337,10 @@ def home(request):
         "goal_count": goal_count,
         "insight": insight,
         "budget_alert": budget_alert,
+        "essential_monthly_income": essential_summary["monthly_income"],
+        "essential_monthly_reserve": essential_summary["monthly_reserve"],
+        "essential_remaining": essential_summary["remaining_after_essentials"],
+        "essential_count": essential_summary["essential_count"],
         "active_nav": "overview",
     }
     return render(request, "expenses/home.html", context)
@@ -289,6 +371,47 @@ def notifications(request):
     monthly_budget = saved_budget.amount if saved_budget else MONTHLY_BUDGET
     weekly_guide = (monthly_budget / Decimal("4")).quantize(Decimal("0.01"))
     alerts = []
+    essential_summary = _essential_plan_summary(request.user, month_start, today)
+
+    if essential_summary["monthly_reserve"] > essential_summary["monthly_income"]:
+        alerts.append({
+            "tone": "urgent",
+            "title": "Essential expenses are higher than your income",
+            "description": (
+                f"Your monthly essentials total ₹{essential_summary['monthly_reserve']:,.2f}, "
+                f"which is ₹{abs(essential_summary['remaining_after_essentials']):,.2f} "
+                "more than your income. Review your plan before other spending."
+            ),
+            "action_label": "Review essentials",
+            "action_url": reverse("essential_expenses"),
+        })
+
+    for row in essential_summary["due_essentials"]:
+        expense = row["expense"]
+        if row["due_state"] == "overdue":
+            description = (
+                f"Your ₹{expense.monthly_amount:,.2f} monthly reserve was due "
+                f"on day {expense.reminder_day}. Mark it covered after setting it aside."
+            )
+            tone = "urgent"
+        elif row["due_date"] == today:
+            description = (
+                f"Set aside ₹{expense.monthly_amount:,.2f} for this month's priority expense."
+            )
+            tone = "warning"
+        else:
+            description = (
+                f"Due {row['due_date']:%b %d}. Set aside "
+                f"₹{expense.monthly_amount:,.2f} before other spending."
+            )
+            tone = "calm"
+        alerts.append({
+            "tone": tone,
+            "title": f"Priority reminder: {expense.name}",
+            "description": description,
+            "action_label": "Review essentials",
+            "action_url": reverse("essential_expenses"),
+        })
 
     if monthly_spent >= monthly_budget:
         title = "Monthly budget exceeded" if monthly_spent > monthly_budget else "Monthly budget reached"
@@ -356,7 +479,73 @@ def notifications(request):
         "weekly_guide": weekly_guide,
         "monthly_budget": monthly_budget,
         "monthly_remaining": max(monthly_budget - monthly_spent, Decimal("0")),
+        "essential_monthly_income": essential_summary["monthly_income"],
+        "essential_monthly_reserve": essential_summary["monthly_reserve"],
+        "essential_remaining": essential_summary["remaining_after_essentials"],
         "active_nav": "notifications",
+    })
+
+
+@login_required
+def essential_expenses(request):
+    month_start = _month_start(
+        timezone.localdate().year,
+        timezone.localdate().month,
+    )
+    plan = EssentialPlan.objects.filter(owner=request.user).first()
+    income_form = EssentialPlanForm(
+        request.POST if request.method == "POST" and request.POST.get("action") == "income" else None,
+        instance=plan,
+        initial={"monthly_income": Decimal("90000.00")},
+    )
+    expense_form = EssentialExpenseForm(
+        request.POST if request.method == "POST" and request.POST.get("action") == "add" else None,
+    )
+
+    if request.method == "POST":
+        action = request.POST.get("action")
+        if action == "income" and income_form.is_valid():
+            saved_plan = income_form.save(commit=False)
+            saved_plan.owner = request.user
+            saved_plan.save()
+            messages.success(request, "Monthly income updated.")
+            return redirect("essential_expenses")
+        if action == "add" and expense_form.is_valid():
+            essential = expense_form.save(commit=False)
+            essential.owner = request.user
+            essential.save()
+            messages.success(request, f"{essential.name} added to this month's priority plan.")
+            return redirect("essential_expenses")
+        if action in {"cover", "uncover", "delete"}:
+            essential = get_object_or_404(
+                EssentialExpense,
+                pk=request.POST.get("essential_id"),
+                owner=request.user,
+            )
+            if action == "cover":
+                EssentialExpenseCoverage.objects.get_or_create(
+                    essential_expense=essential,
+                    month=month_start,
+                )
+                messages.success(request, f"{essential.name} marked as covered for this month.")
+            elif action == "uncover":
+                EssentialExpenseCoverage.objects.filter(
+                    essential_expense=essential,
+                    month=month_start,
+                ).delete()
+                messages.success(request, f"{essential.name} marked as not covered yet.")
+            else:
+                essential.delete()
+                messages.success(request, "Priority expense removed.")
+            return redirect("essential_expenses")
+
+    summary = _essential_plan_summary(request.user, month_start)
+    return render(request, "expenses/essentials.html", {
+        **summary,
+        "income_form": income_form,
+        "expense_form": expense_form,
+        "month_label": month_start.strftime("%B %Y"),
+        "active_nav": "essentials",
     })
 
 

@@ -1,0 +1,71 @@
+{% load static finance_tags %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Essentials first — Spendly</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'style.css' %}">
+</head>
+<body>
+  <div class="app-shell">
+    {% include "expenses/partials/sidebar.html" %}
+    <main class="main-content">
+      <header class="topbar">
+        <div><p class="eyebrow">Take care of what matters first</p><h1>Essentials first</h1><p class="page-intro">Plan priority bills before deciding how much is safe to spend on other things.</p></div>
+        <div class="header-actions"><a class="secondary-button" href="{% url 'home' %}">Back to overview</a></div>
+      </header>
+      {% for message in messages %}<div class="success-notice" role="status">{{ message }}</div>{% endfor %}
+      <section class="essential-metrics" aria-label="Monthly plan totals">
+        <article class="summary-card"><span class="eyebrow">Monthly income</span><strong class="big-value">{{ monthly_income|inr }}</strong><p>Your take-home amount</p></article>
+        <article class="summary-card"><span class="eyebrow">Essential bills</span><strong class="big-value">{{ monthly_reserve|inr }}</strong><p>{{ essential_count }} priority item{{ essential_count|pluralize }}</p></article>
+        <article class="summary-card essential-metric-remaining {% if remaining_after_essentials < 0 %}essential-metric-over{% endif %}"><span class="eyebrow">Left for other spending</span><strong class="big-value">{{ remaining_after_essentials|inr }}</strong><p>After monthly essentials</p></article>
+      </section>
+      {% if remaining_after_essentials < 0 %}<div class="budget-alert" role="alert"><span>!</span><div><strong>Essentials are over your income</strong><p>Review your monthly amounts before planning other spending.</p></div></div>{% endif %}
+      <section class="panel essential-income-section" aria-label="Update monthly income">
+        <div class="panel-header"><div><p class="eyebrow">{{ month_label }} plan</p><h2>Monthly take-home income</h2></div></div>
+        <form method="post" class="finance-form essential-income-form">
+          {% csrf_token %}<input type="hidden" name="action" value="income">
+          <div class="form-field"><label for="{{ income_form.monthly_income.id_for_label }}">{{ income_form.monthly_income.label }}</label>{{ income_form.monthly_income }}{% for error in income_form.monthly_income.errors %}<p class="field-errors">{{ error }}</p>{% endfor %}</div>
+          <button class="secondary-button" type="submit">Save income</button>
+        </form>
+      </section>
+      <section class="panel essential-add-section" aria-label="Add a priority bill">
+        <div class="panel-header"><div><p class="eyebrow">Priority expenses</p><h2>Add a bill or responsibility</h2><p class="essential-form-hint">Examples: electricity, mobile, insurance, healthcare. For insurance, enter the monthly amount to set aside.</p></div></div>
+        <form method="post" class="finance-form essential-add-form">
+          {% csrf_token %}<input type="hidden" name="action" value="add">
+          {% for field in expense_form %}
+          <div class="form-field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.help_text and field.name != "monthly_amount" %}<small class="field-help">{{ field.help_text }}</small>{% endif %}{% for error in field.errors %}<p class="field-errors">{{ error }}</p>{% endfor %}</div>
+          {% endfor %}
+          <button class="submit-button" type="submit">Add to plan</button>
+        </form>
+      </section>
+      <section class="panel essential-checklist">
+        <div class="panel-header essential-checklist-header">
+          <div><p class="eyebrow">{{ month_label }}</p><h2>Priority checklist</h2><p class="essential-checklist-summary">{{ essential_count }} item{{ essential_count|pluralize }} · {{ covered_total|inr }} set aside</p></div>
+          <a class="text-link" href="{% url 'notifications' %}">View reminders →</a>
+        </div>
+        <div class="essentials-list">
+          {% for row in essentials %}
+          <article class="essential-item {% if row.covered %}essential-item-covered{% endif %}">
+            <span class="essential-status" aria-hidden="true">{% if row.covered %}✓{% else %}₹{% endif %}</span>
+            <div class="essential-item-copy"><strong>{{ row.expense.name }}</strong><span>Set aside {{ row.expense.monthly_amount|inr }} each month</span>
+              {% if row.due_date %}<small>{% if row.due_state == "overdue" and not row.covered %}Reminder overdue · {% elif row.due_state == "soon" and not row.covered %}Reminder soon · {% endif %}Day {{ row.expense.reminder_day }} of each month</small>{% endif %}
+              {% if row.covered %}<small>Covered for {{ month_label }}</small>{% endif %}
+            </div>
+            <div class="essential-item-actions">
+              <form method="post">{% csrf_token %}<input type="hidden" name="essential_id" value="{{ row.expense.id }}">{% if row.covered %}<input type="hidden" name="action" value="uncover"><button class="secondary-button" type="submit">Undo</button>{% else %}<input type="hidden" name="action" value="cover"><button class="primary-button" type="submit">Mark covered</button>{% endif %}</form>
+              <form method="post">{% csrf_token %}<input type="hidden" name="action" value="delete"><input type="hidden" name="essential_id" value="{{ row.expense.id }}"><button class="delete-button" type="submit" aria-label="Remove {{ row.expense.name }}" onclick="return confirm('Remove this priority expense?')">×</button></form>
+            </div>
+          </article>
+          {% empty %}
+          <div class="empty-state"><span class="empty-illustration">₹</span><strong>No priority bills added yet</strong><span>Add electricity, mobile, insurance or healthcare above to see what will remain for other spending.</span></div>
+          {% endfor %}
+        </div>
+      </section>
+    </main>
+  </div>
+  {% include "expenses/partials/theme_script.html" %}
+</body>
+</html>

@@ -1,7 +1,16 @@
 from django import forms
 from django.utils import timezone
 
-from .models import Category, Expense, MonthlyBudget, PaymentMethod, RecurringBill, SavingsGoal
+from .models import (
+    Category,
+    EssentialExpense,
+    EssentialPlan,
+    Expense,
+    MonthlyBudget,
+    PaymentMethod,
+    RecurringBill,
+    SavingsGoal,
+)
 
 
 class TransactionForm(forms.ModelForm):
@@ -94,6 +103,62 @@ class MonthlyBudgetForm(forms.ModelForm):
         if amount <= 0:
             raise forms.ValidationError("Budget must be greater than zero.")
         return amount
+
+
+class EssentialPlanForm(forms.ModelForm):
+    class Meta:
+        model = EssentialPlan
+        fields = ("monthly_income",)
+        labels = {"monthly_income": "Monthly take-home income (INR)"}
+        widgets = {
+            "monthly_income": forms.NumberInput(
+                attrs={"min": "0.01", "step": "0.01", "placeholder": "90000"}
+            ),
+        }
+
+    def clean_monthly_income(self):
+        income = self.cleaned_data["monthly_income"]
+        if income <= 0:
+            raise forms.ValidationError("Monthly income must be greater than zero.")
+        return income
+
+
+class EssentialExpenseForm(forms.ModelForm):
+    class Meta:
+        model = EssentialExpense
+        fields = ("name", "monthly_amount", "reminder_day")
+        labels = {
+            "name": "Bill or responsibility",
+            "monthly_amount": "Set aside each month (INR)",
+            "reminder_day": "Remind me on day of each month (optional)",
+        }
+        help_texts = {
+            "monthly_amount": "For annual insurance, enter the monthly amount you want to reserve.",
+            "reminder_day": "Spendly reminds you in Notifications when this date is near or overdue.",
+        }
+        widgets = {
+            "name": forms.TextInput(
+                attrs={"placeholder": "e.g. Electricity, mobile, insurance, health"}
+            ),
+            "monthly_amount": forms.NumberInput(
+                attrs={"min": "0.01", "step": "0.01", "placeholder": "0.00"}
+            ),
+            "reminder_day": forms.NumberInput(
+                attrs={"min": "1", "max": "31", "placeholder": "e.g. 5"}
+            ),
+        }
+
+    def clean_monthly_amount(self):
+        amount = self.cleaned_data["monthly_amount"]
+        if amount <= 0:
+            raise forms.ValidationError("The monthly amount must be greater than zero.")
+        return amount
+
+    def clean_reminder_day(self):
+        day = self.cleaned_data.get("reminder_day")
+        if day is not None and not 1 <= day <= 31:
+            raise forms.ValidationError("Choose a day from 1 to 31.")
+        return day
 
 
 class RecurringBillForm(forms.ModelForm):

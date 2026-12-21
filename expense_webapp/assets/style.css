@@ -282,9 +282,52 @@ body.dark .demo-warning span { color: #F1CACA; }
 .notification-guide-icon { width: 25px; height: 25px; display: grid; flex: 0 0 auto; place-items: center; border-radius: 50%; background: var(--lapis-pale); color: var(--lapis); font-size: 12px; font-weight: 800; }
 .notification-guide p { margin: 2px 0 0; color: var(--muted); font-size: 11px; line-height: 1.6; }
 .notification-guide strong { color: var(--ink); }
-.notification-summary { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; margin-bottom: 14px; }
+.notification-summary { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 14px; margin-bottom: 14px; }
 .notification-summary .summary-card { min-height: 136px; }
 .notification-summary .big-value { margin-top: 9px; font-size: 26px; }
+.essentials-strip { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 0 14px; padding: 15px 18px; border: 1px solid rgba(59,76,202,.18); border-radius: 15px; background: var(--lapis-pale); }
+.essentials-strip .eyebrow { margin-bottom: 4px; color: var(--lapis); }
+.essentials-strip strong { color: var(--ink); font-size: 14px; }
+.essentials-strip p:last-child { margin: 5px 0 0; color: var(--muted); font-size: 11px; }
+.essentials-strip-over { border-color: rgba(217,70,70,.32); background: #FFF0F0; }
+.essentials-strip-over .eyebrow { color: #A93838; }
+.essential-metrics { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 16px; margin: 18px 0; }
+.essential-metrics .summary-card { min-width: 0; min-height: 136px; padding: 18px; }
+.essential-metrics .eyebrow { margin-bottom: 0; }
+.essential-metrics .big-value { margin-top: 14px; font-size: 27px; }
+.essential-metrics .summary-card p { margin-top: 8px; }
+.essential-metric-over { border-color: #F2C8C8; background: #FFF0F0; }
+.essential-metric-over .big-value { color: #A93838; }
+body.dark .essential-metric-over { border-color: #784343; background: #321F2A; }
+.essential-income-section, .essential-add-section { margin-top: 18px; padding: 20px; }
+.essential-income-section .panel-header, .essential-add-section .panel-header { margin-bottom: 13px; }
+.essential-income-section h2, .essential-add-section h2, .essential-checklist-header h2 { margin: 0; font-size: 17px; }
+.essential-form-hint { margin: 6px 0 0; color: var(--muted); font-size: 10px; line-height: 1.5; }
+.finance-form.essential-income-form { display: grid; grid-template-columns: minmax(0,1fr) 170px; align-items: end; gap: 14px; padding: 0; border: 0; background: transparent; }
+.essential-income-form .form-field { margin: 0; }
+.essential-income-form .secondary-button { width: 100%; min-height: 45px; }
+.finance-form.essential-add-form { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); align-items: start; gap: 15px; padding: 0; border: 0; background: transparent; }
+.essential-add-form .form-field { min-width: 0; }
+.essential-add-form .submit-button { grid-column: 1 / -1; justify-self: end; width: min(240px,100%); margin: 0; }
+.essential-checklist { margin-top: 18px; padding: 20px; }
+.essential-checklist-header { align-items: flex-start; margin-bottom: 15px; }
+.essential-checklist-summary { margin: 6px 0 0; color: var(--muted); font-size: 10px; }
+.essential-checklist-header > .text-link { flex: 0 0 auto; margin-top: 4px; }
+.essentials-list { display: grid; gap: 9px; }
+.essential-item { display: grid; grid-template-columns: 35px minmax(0,1fr) auto; align-items: center; gap: 13px; min-height: 70px; padding: 13px 15px; border: 1px solid var(--line); border-radius: 13px; background: var(--paper); }
+.essential-item-covered { border-color: #B9E4CE; background: #ECF8F1; }
+.essential-status { width: 31px; height: 31px; display: grid; place-items: center; border-radius: 10px; background: var(--lapis-pale); color: var(--lapis); font-size: 13px; font-weight: 900; }
+.essential-item-covered .essential-status { background: #D7F0E1; color: #17613F; }
+.essential-item-copy { min-width: 0; display: grid; gap: 3px; }
+.essential-item-copy strong { overflow-wrap: anywhere; color: var(--ink); font-size: 12px; }
+.essential-item-copy span, .essential-item-copy small { color: var(--muted); font-size: 10px; }
+.essential-item-copy small { color: #A93838; }
+.essential-item-covered .essential-item-copy small { color: #17613F; }
+.essential-item-actions { display: flex; align-items: center; gap: 4px; }
+.essential-item-actions form { display: flex; }
+.essential-item-actions .primary-button, .essential-item-actions .secondary-button { min-height: 36px; padding: 0 10px; font-size: 10px; }
+body.dark .essentials-strip-over { border-color: #784343; background: #321F2A; }
+body.dark .essential-item-covered { border-color: #315E49; background: #1D3329; }
 .notification-section { padding: 20px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); box-shadow: var(--shadow); }
 .notification-list { display: grid; gap: 10px; }
 .notification-card { display: grid; grid-template-columns: 36px minmax(0,1fr); gap: 12px; align-items: start; padding: 15px; border: 1px solid var(--line); border-radius: 14px; background: var(--paper); }
@@ -580,6 +623,9 @@ body.dark .notification-urgent .notification-mark { background: #3A2229; color: 
   .main-content { width: calc(100% - 44px); }
   .summary-grid { grid-template-columns: 1fr 1fr; }
   .content-grid, .settings-grid, .recurring-grid, .goal-layout { grid-template-columns: 1fr; }
+  .essential-metrics { gap: 11px; }
+  .essential-metrics .summary-card { min-height: 122px; }
+  .notification-summary { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .category-list { display: grid; grid-template-columns: 1fr 1fr; column-gap: 22px; }
   .auth-layout { grid-template-columns: minmax(300px,.85fr) 1.15fr; }
 }
@@ -656,7 +702,7 @@ body.dark .category-name em { color: #F7DFA6; }
   .app-shell { display: block; }
   .sidebar { position: fixed; z-index: 20; top: auto; bottom: 0; width: 100%; height: 68px; padding: 8px 10px; border-top: 1px solid var(--line); border-right: 0; }
   .sidebar > .brand, .sidebar-bottom { display: none; }
-  .nav-list { height: 52px; display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 3px; margin: 0; }
+  .nav-list { height: 52px; display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 3px; margin: 0; }
   .nav-item { height: 52px; min-height: 52px; gap: 0; }
   .nav-item svg { width: 21px; height: 21px; }
   .main-content { width: calc(100% - 28px); padding: 22px 0 92px; }
@@ -676,6 +722,16 @@ body.dark .category-name em { color: #F7DFA6; }
   .calendar-placeholder { min-height: 78px; }
   .summary-grid { grid-template-columns: 1fr; gap: 11px; }
   .notification-summary { grid-template-columns: 1fr; gap: 10px; }
+  .essentials-strip { align-items: flex-start; flex-direction: column; padding: 13px; }
+  .essential-item { grid-template-columns: 30px minmax(0,1fr); align-items: start; gap: 9px; }
+  .essential-status { width: 28px; height: 28px; }
+  .essential-item-actions { grid-column: 2; justify-content: flex-start; }
+  .essential-metrics { grid-template-columns: 1fr; gap: 9px; }
+  .essential-metrics .summary-card { min-height: 115px; padding: 15px; }
+  .essential-income-section, .essential-add-section { margin-top: 14px; padding: 16px; }
+  .finance-form.essential-income-form, .finance-form.essential-add-form { grid-template-columns: 1fr; gap: 13px; }
+  .essential-income-form .secondary-button, .essential-add-form .submit-button { grid-column: auto; justify-self: stretch; width: 100%; }
+  .essential-checklist { margin-top: 15px; padding: 16px; }
   .summary-card { min-height: 158px; }
   .content-grid { gap: 11px; margin-top: 11px; }
   .panel { padding: 17px; }

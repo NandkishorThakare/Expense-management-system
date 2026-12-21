@@ -19,11 +19,12 @@
       {% if demo_mode %}<div class="demo-warning" role="note"><strong>Public demo — don’t enter real financial information.</strong><span>This demo uses temporary hosting and data may be deleted.</span></div>{% endif %}
       <section class="notification-guide" aria-label="How notifications work">
         <span class="notification-guide-icon" aria-hidden="true">i</span>
-        <p><strong>How this works:</strong> These reminders update automatically when you add expenses or bills. Your weekly guide is one quarter of your monthly budget.</p>
+        <p><strong>How this works:</strong> Reminders update from your expenses, bills, and Essentials plan. Your weekly guide is one quarter of your monthly budget. Essential reminders stay here until you mark that month's reserve covered.</p>
       </section>
       <section class="notification-summary" aria-label="Spending summary">
         <article class="summary-card"><span class="eyebrow">Spent this week</span><strong class="big-value">{{ weekly_spent|inr }}</strong><p>Weekly guide: {{ weekly_guide|inr }}</p></article>
         <article class="summary-card"><span class="eyebrow">Monthly budget left</span><strong class="big-value">{{ monthly_remaining|inr }}</strong><p>Budget: {{ monthly_budget|inr }}</p></article>
+        <article class="summary-card"><span class="eyebrow">Left after essentials</span><strong class="big-value">{{ essential_remaining|inr }}</strong><p>Income {{ essential_monthly_income|inr }} · Essentials {{ essential_monthly_reserve|inr }}</p><a class="text-link" href="{% url 'essential_expenses' %}">Review priority plan →</a></article>
       </section>
       <section class="notification-section">
         <div class="panel-header"><div><p class="eyebrow">Your updates</p><h2>{% if alerts %}{{ alerts|length }} reminder{{ alerts|length|pluralize }}{% else %}All caught up{% endif %}</h2></div></div>
@@ -34,7 +35,7 @@
             <div class="notification-copy"><h3>{{ alert.title }}</h3><p>{{ alert.description }}</p><a class="text-link" href="{{ alert.action_url }}">{{ alert.action_label }} →</a></div>
           </article>
           {% empty %}
-          <div class="empty-state notification-empty"><span class="empty-illustration">✓</span><strong>You’re all caught up!</strong><span>We’ll show a reminder here if your spending approaches its guide or a bill is due soon.</span></div>
+          <div class="empty-state notification-empty"><span class="empty-illustration">✓</span><strong>You’re all caught up!</strong><span>We’ll show a reminder if spending approaches its guide, an essential reserve is due, or a bill is due soon.</span></div>
           {% endfor %}
         </div>
       </section>

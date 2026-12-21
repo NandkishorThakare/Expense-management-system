@@ -7,7 +7,15 @@ from django.test import TestCase
 from django.utils import timezone
 from openpyxl import load_workbook
 
-from .models import Expense, MonthlyBudget, RecurringBill, SavingsGoal
+from .models import (
+    EssentialExpense,
+    EssentialExpenseCoverage,
+    EssentialPlan,
+    Expense,
+    MonthlyBudget,
+    RecurringBill,
+    SavingsGoal,
+)
 from .templatetags.finance_tags import inr
 
 
@@ -267,6 +275,143 @@ class NotificationsViewTests(TestCase):
         self.assertContains(response, "You’re all caught up!")
 
 
+class EssentialExpensesPlanTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(username="planner", password="Strong-Password-932!")
+        self.client.force_login(self.user)
+        self.today = timezone.localdate()
+        self.month_start = self.today.replace(day=1)
+
+    def test_planner_starts_with_ninety_thousand_income_and_clear_remaining_amount(self):
+        response = self.client.get("/expenses/essentials/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["monthly_income"], Decimal("90000.00"))
+        self.assertEqual(response.context["monthly_reserve"], Decimal("0"))
+        self.assertEqual(response.context["remaining_after_essentials"], Decimal("90000.00"))
+        self.assertEqual(response.context["income_form"].initial["monthly_income"], Decimal("90000.00"))
+        self.assertContains(response, "Monthly take-home income")
+        self.assertContains(response, "Add a bill")
+        self.assertContains(response, "Priority checklist")
+        self.assertContains(response, "Add to plan")
+        self.assertNotContains(response, "Step 1")
+
+    def test_user_can_save_income_and_monthly_priority_reserves(self):
+        response = self.client.post(
+            "/expenses/essentials/",
+            {"action": "income", "monthly_income": "90000"},
+        )
+        self.assertRedirects(response, "/expenses/essentials/")
+        self.assertEqual(EssentialPlan.objects.get(owner=self.user).monthly_income, Decimal("90000.00"))
+
+        response = self.client.post(
+            "/expenses/essentials/",
+            {
+                "action": "add",
+                "name": "Electricity",
+                "monthly_amount": "2500",
+                "reminder_day": str(self.today.day),
+            },
+        )
+        self.assertRedirects(response, "/expenses/essentials/")
+        response = self.client.post(
+            "/expenses/essentials/",
+            {
+                "action": "add",
+                "name": "Insurance reserve",
+                "monthly_amount": "3000",
+                "reminder_day": "",
+            },
+        )
+        self.assertRedirects(response, "/expenses/essentials/")
+
+        response = self.client.get("/expenses/essentials/")
+        self.assertEqual(response.context["monthly_reserve"], Decimal("5500.00"))
+        self.assertEqual(response.context["remaining_after_essentials"], Decimal("84500.00"))
+        self.assertContains(response, "enter the monthly amount to set aside.")
+        self.assertContains(response, "Electricity")
+
+    def test_covered_reserve_is_counted_for_current_month_and_can_be_undone(self):
+        essential = EssentialExpense.objects.create(
+            owner=self.user,
+            name="Mobile recharge",
+            monthly_amount=Decimal("500.00"),
+        )
+
+        response = self.client.post(
+            "/expenses/essentials/",
+            {"action": "cover", "essential_id": essential.pk},
+        )
+        self.assertRedirects(response, "/expenses/essentials/")
+        self.assertEqual(
+            EssentialExpenseCoverage.objects.get(essential_expense=essential).month,
+            self.month_start,
+        )
+        self.assertEqual(
+            self.client.get("/expenses/essentials/").context["covered_total"],
+            Decimal("500.00"),
+        )
+
+        self.client.post(
+            "/expenses/essentials/",
+            {"action": "uncover", "essential_id": essential.pk},
+        )
+        self.assertFalse(EssentialExpenseCoverage.objects.filter(essential_expense=essential).exists())
+
+    def test_uncovered_due_essential_shows_notification_until_covered(self):
+        essential = EssentialExpense.objects.create(
+            owner=self.user,
+            name="Electricity bill",
+            monthly_amount=Decimal("2200.00"),
+            reminder_day=self.today.day,
+        )
+
+        response = self.client.get("/expenses/notifications/")
+        self.assertContains(response, "Priority reminder: Electricity bill")
+        self.assertEqual(
+            response.context["alerts"][0]["action_url"],
+            "/expenses/essentials/",
+        )
+
+        self.client.post(
+            "/expenses/essentials/",
+            {"action": "cover", "essential_id": essential.pk},
+        )
+        response = self.client.get("/expenses/notifications/")
+        self.assertNotContains(response, "Priority reminder: Electricity bill")
+
+    def test_user_cannot_mark_another_users_essential_expense_covered(self):
+        other_user = User.objects.create_user(username="other-planner")
+        essential = EssentialExpense.objects.create(
+            owner=other_user,
+            name="Private bill",
+            monthly_amount=Decimal("100.00"),
+        )
+
+        response = self.client.post(
+            "/expenses/essentials/",
+            {"action": "cover", "essential_id": essential.pk},
+        )
+
+        self.assertEqual(response.status_code, 404)
+        self.assertFalse(EssentialExpenseCoverage.objects.filter(essential_expense=essential).exists())
+
+    def test_essentials_above_income_are_flagged_on_plan_and_notifications(self):
+        EssentialPlan.objects.create(owner=self.user, monthly_income=Decimal("90000.00"))
+        EssentialExpense.objects.create(
+            owner=self.user,
+            name="Healthcare",
+            monthly_amount=Decimal("91000.00"),
+        )
+
+        plan_response = self.client.get("/expenses/essentials/")
+        self.assertEqual(plan_response.context["remaining_after_essentials"], Decimal("-1000.00"))
+        self.assertContains(plan_response, "Essentials are over your income")
+
+        notifications_response = self.client.get("/expenses/notifications/")
+        self.assertContains(notifications_response, "Essential expenses are higher than your income")
+
+
 class ExpenseCalendarViewTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_user(username="calendar-user", password="Strong-Password-932!")
@@ -341,6 +486,7 @@ class AuthenticationTests(TestCase):
             "/expenses/settings/",
             "/expenses/notifications/",
             "/expenses/calendar/",
+            "/expenses/essentials/",
             "/expenses/recurring/",
             "/expenses/goals/",
             "/expenses/profile/",

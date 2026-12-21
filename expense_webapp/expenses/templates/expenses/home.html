@@ -16,7 +16,11 @@
         <div><p class="eyebrow">Your money, in focus</p><h1>Welcome, {{ request.user.first_name|default:request.user.username }}</h1><p class="page-intro">Here’s your personal finance overview.</p></div>
         <div class="header-actions"><form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="logout-button header-logout" type="submit">Sign out</button></form><a class="secondary-button export-shortcut" href="{% url 'export_excel' %}?from={{ month_start|date:'Y-m-d' }}&to={{ month_end|date:'Y-m-d' }}">↓ Export</a><a class="primary-button" href="{% url 'add_expense' %}">＋ Add expense</a></div>
       </header>
-      <details class="quick-guide"><summary>New to Spendly? See the 3 simple steps</summary><ol><li><a href="{% url 'add_expense' %}">Add an expense</a> when you spend or receive money.</li><li><a href="{% url 'finance_settings' %}">Set your monthly budget</a> to choose a spending limit.</li><li><a href="{% url 'notifications' %}">Check notifications</a> for budget reminders and upcoming bills.</li></ol></details>
+      <details class="quick-guide"><summary>New to Spendly? See the 3 simple steps</summary><ol><li><a href="{% url 'essential_expenses' %}">Plan your essentials</a> before spending on other things.</li><li><a href="{% url 'add_expense' %}">Add an expense</a> when you spend or receive money.</li><li><a href="{% url 'notifications' %}">Check notifications</a> for budget reminders and upcoming bills.</li></ol></details>
+      <section class="essentials-strip {% if essential_remaining < 0 %}essentials-strip-over{% endif %}" aria-label="Monthly essentials plan">
+        <div><p class="eyebrow">Before other spending · {{ current_month_label }}</p><strong>Set aside essentials first</strong><p>Income {{ essential_monthly_income|inr }} · Essentials {{ essential_monthly_reserve|inr }} · Left for other spending {{ essential_remaining|inr }}</p></div>
+        <a class="secondary-button" href="{% url 'essential_expenses' %}">{% if essential_count %}Review plan{% else %}Set up essentials{% endif %} →</a>
+      </section>
       {% if demo_mode %}<div class="demo-warning" role="note"><strong>Public demo — don’t enter real financial information.</strong><span>This demo uses temporary hosting and data may be deleted.</span></div>{% endif %}
       <section class="dashboard-controls">
         <form method="get" class="month-picker">

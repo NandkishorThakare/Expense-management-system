@@ -97,6 +97,66 @@ class MonthlyBudget(models.Model):
         return f"{self.owner}: {self.month:%B %Y} budget"
 
 
+class EssentialPlan(models.Model):
+    owner = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="essential_plan",
+    )
+    monthly_income = models.DecimalField(max_digits=12, decimal_places=2, default=90000)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"{self.owner}: essential expense plan"
+
+
+class EssentialExpense(models.Model):
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="essential_expenses",
+    )
+    name = models.CharField(max_length=100)
+    monthly_amount = models.DecimalField(max_digits=12, decimal_places=2)
+    reminder_day = models.PositiveSmallIntegerField(null=True, blank=True)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("reminder_day", "name", "id")
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(reminder_day__isnull=True) | models.Q(reminder_day__gte=1, reminder_day__lte=31),
+                name="essential_expense_reminder_day_valid",
+            ),
+        ]
+
+    def __str__(self):
+        return self.name
+
+
+class EssentialExpenseCoverage(models.Model):
+    essential_expense = models.ForeignKey(
+        EssentialExpense,
+        on_delete=models.CASCADE,
+        related_name="monthly_coverages",
+    )
+    month = models.DateField(help_text="First day of the covered month.")
+    covered_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("month",)
+        constraints = [
+            models.UniqueConstraint(
+                fields=("essential_expense", "month"),
+                name="unique_essential_expense_monthly_coverage",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.essential_expense} covered for {self.month:%B %Y}"
+
+
 class RecurringBill(models.Model):
     WEEKLY = "weekly"
     MONTHLY = "monthly"
