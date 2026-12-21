@@ -1,0 +1,52 @@
+{% load static finance_tags %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Spending calendar — Spendly</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'style.css' %}">
+</head>
+<body>
+  <div class="app-shell">
+    {% include "expenses/partials/sidebar.html" %}
+    <main class="main-content">
+      <header class="topbar">
+        <div><p class="eyebrow">Expenses by date</p><h1>Spending calendar</h1><p class="page-intro">See what you spent each day. Select a day to view its expenses.</p></div>
+        <div class="header-actions"><a class="secondary-button" href="{% url 'view_expenses' %}">Back to expenses</a><a class="primary-button" href="{% url 'add_expense' %}">＋ Add expense</a></div>
+      </header>
+      <section class="calendar-controls" aria-label="Choose calendar month">
+        <a class="secondary-button" href="?month={{ previous_month }}">← Previous</a>
+        <form method="get" class="month-picker">
+          <label for="calendar-month">Month</label>
+          <input id="calendar-month" type="month" name="month" value="{{ month_value }}">
+          <button class="secondary-button" type="submit">Go</button>
+        </form>
+        <a class="secondary-button" href="?month={{ next_month }}">Next →</a>
+      </section>
+      <section class="summary-grid calendar-summary" aria-label="Monthly spending summary">
+        <article class="summary-card balance-card"><div class="card-heading"><span>Total spent</span><span class="trend">{{ month_label }}</span></div><strong class="big-value">{{ month_total|inr }}</strong><p>Expenses recorded this month</p></article>
+        <article class="summary-card"><div class="card-heading"><span>Days with expenses</span></div><strong class="big-value">{{ spending_days }}</strong><p>Select any date to see its expense records.</p></article>
+      </section>
+      <section class="panel calendar-panel" aria-label="Daily expenses for {{ month_label }}">
+        <div class="calendar-grid">
+          {% for weekday in weekdays %}<div class="calendar-weekday">{{ weekday }}</div>{% endfor %}
+          {% for week in weeks %}
+            {% for day in week.days %}
+              {% if day %}
+              <a class="calendar-day {% if day.count %}calendar-day-spent{% endif %} {% if day.is_today %}calendar-day-today{% endif %}" href="{{ day.expenses_url }}" aria-label="View expenses for {{ day.date|date:'F j' }}">
+                <span class="calendar-date">{{ day.day }}</span>
+                {% if day.count %}<strong class="calendar-amount">{{ day.amount|inr }}</strong><small>{{ day.count }} entr{{ day.count|pluralize:"y,ies" }}</small>{% else %}<small class="calendar-empty-label">No expenses</small>{% endif %}
+              </a>
+              {% else %}<div class="calendar-day calendar-placeholder" aria-hidden="true"></div>{% endif %}
+            {% endfor %}
+            <div class="calendar-week-total"><span>Week total</span><strong>{{ week.total|inr }}</strong></div>
+          {% endfor %}
+        </div>
+      </section>
+    </main>
+  </div>
+  {% include "expenses/partials/theme_script.html" %}
+</body>
+</html>

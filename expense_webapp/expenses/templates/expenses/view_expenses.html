@@ -12,7 +12,7 @@
   <div class="app-shell">
     {% include "expenses/partials/sidebar.html" %}
     <main class="main-content">
-      <header class="topbar"><div><p class="eyebrow">Every rupee, accounted for</p><h1>Expenses</h1><p class="page-intro">Search, filter, edit and export your income and expenses.</p></div><div class="header-actions"><form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="logout-button header-logout" type="submit">Sign out</button></form><a class="primary-button" href="{% url 'add_expense' %}">＋ Add expense</a></div></header>
+      <header class="topbar"><div><p class="eyebrow">Every rupee, accounted for</p><h1>Expenses</h1><p class="page-intro">Search, filter, edit and export your income and expenses.</p></div><div class="header-actions"><form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="logout-button header-logout" type="submit">Sign out</button></form><a class="secondary-button" href="{% url 'expense_calendar' %}">Calendar</a><a class="primary-button" href="{% url 'add_expense' %}">＋ Add expense</a></div></header>
       <section class="summary-grid transaction-summary">
         <article class="summary-card"><div class="card-heading"><span>Matching records</span></div><strong class="big-value">{{ result_count }}</strong><p>Expenses for the filters below</p></article>
         <article class="summary-card"><div class="card-heading"><span>Reports</span></div><div class="report-links"><a class="secondary-button" href="{% url 'export_excel' %}?{{ request.GET.urlencode }}">Excel</a><a class="secondary-button" href="{% url 'export_pdf' %}?{{ request.GET.urlencode }}">PDF</a></div><p>Download filtered records</p></article>

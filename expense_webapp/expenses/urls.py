@@ -5,6 +5,7 @@ urlpatterns = [
     path("", views.home, name="home"),
     path("add/", views.add_expense, name="add_expense"),
     path("all/", views.view_expenses, name="view_expenses"),
+    path("calendar/", views.expense_calendar, name="expense_calendar"),
     path("<int:expense_id>/edit/", views.edit_expense, name="edit_expense"),
     path("<int:expense_id>/delete/", views.delete_expense, name="delete_expense"),
     path("settings/", views.finance_settings, name="finance_settings"),

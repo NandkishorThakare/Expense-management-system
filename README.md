@@ -7,6 +7,7 @@ Spendly is a Django web application for tracking personal expenses and income. I
 - Personal accounts with sign-up, login, profile, and password-management pages.
 - Add, edit, filter, and review expenses and income, including categories, dates, descriptions, and payment methods.
 - Dashboard totals and spending breakdowns for weekly, monthly, and yearly periods, with charts to compare categories and highlight the highest-spend category.
+- Monthly spending calendar with daily expense totals and links to the matching expense records.
 - Plain-language notifications for budget thresholds, weekly spending above a guide, and bills due soon. The weekly guide is calculated as one quarter of the monthly budget.
 - Monthly budgets, recurring bills, savings goals, and PDF/Excel reports.
 - Responsive interface for desktop and mobile browsers.

@@ -9,7 +9,7 @@ from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.db import IntegrityError
 from django.db import transaction
-from django.db.models import Q, Sum
+from django.db.models import Count, Q, Sum
 from django.core.paginator import Paginator
 from django.http import HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
@@ -484,6 +484,70 @@ def view_expenses(request):
         "date_to": request.GET.get("to", ""),
         "filter_error": error,
         "result_count": page.paginator.count,
+        "active_nav": "expenses",
+    })
+
+
+@login_required
+def expense_calendar(request):
+    month_start, _ = _selected_month(request)
+    next_month_start = _month_start(month_start.year, month_start.month, 1)
+    month_end = next_month_start - timedelta(days=1)
+    today = timezone.localdate()
+    daily_totals = {
+        row["date"]: row
+        for row in Expense.objects.filter(
+            owner=request.user,
+            transaction_type=Expense.EXPENSE,
+            date__gte=month_start,
+            date__lt=next_month_start,
+        ).order_by().values("date").annotate(total=Sum("amount"), count=Count("id"))
+    }
+
+    cells = [None] * month_start.weekday()
+    for day_number in range(1, month_end.day + 1):
+        day_date = date(month_start.year, month_start.month, day_number)
+        row = daily_totals.get(day_date, {})
+        day_total = row.get("total", Decimal("0"))
+        cells.append({
+            "day": day_number,
+            "date": day_date,
+            "amount": day_total,
+            "count": row.get("count", 0),
+            "is_today": day_date == today,
+            "expenses_url": (
+                f"{reverse('view_expenses')}?type=expense&from={day_date:%Y-%m-%d}"
+                f"&to={day_date:%Y-%m-%d}"
+            ),
+        })
+    while len(cells) % 7:
+        cells.append(None)
+
+    weeks = []
+    for index in range(0, len(cells), 7):
+        days = cells[index:index + 7]
+        weeks.append({
+            "days": days,
+            "total": sum(
+                (day["amount"] for day in days if day is not None),
+                Decimal("0"),
+            ),
+        })
+
+    previous_month = _month_start(month_start.year, month_start.month, -1)
+    return render(request, "expenses/calendar.html", {
+        "month_start": month_start,
+        "month_label": month_start.strftime("%B %Y"),
+        "month_value": month_start.strftime("%Y-%m"),
+        "previous_month": previous_month.strftime("%Y-%m"),
+        "next_month": next_month_start.strftime("%Y-%m"),
+        "month_total": sum(
+            (row["total"] for row in daily_totals.values()),
+            Decimal("0"),
+        ),
+        "spending_days": len(daily_totals),
+        "weekdays": ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"),
+        "weeks": weeks,
         "active_nav": "expenses",
     })
 

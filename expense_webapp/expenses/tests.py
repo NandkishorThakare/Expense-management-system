@@ -267,6 +267,70 @@ class NotificationsViewTests(TestCase):
         self.assertContains(response, "You’re all caught up!")
 
 
+class ExpenseCalendarViewTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(username="calendar-user", password="Strong-Password-932!")
+        self.client.force_login(self.user)
+        self.today = timezone.localdate()
+        self.month_start = self.today.replace(day=1)
+
+    def test_calendar_sums_only_signed_in_users_expenses_for_selected_month(self):
+        selected_day = self.month_start + timedelta(days=2)
+        Expense.objects.create(
+            owner=self.user,
+            title="Lunch",
+            category="Food",
+            amount=Decimal("25.50"),
+            date=selected_day,
+        )
+        Expense.objects.create(
+            owner=self.user,
+            title="Coffee",
+            category="Food",
+            amount=Decimal("10.00"),
+            date=selected_day,
+        )
+        Expense.objects.create(
+            owner=self.user,
+            title="Salary",
+            category="Work",
+            amount=Decimal("1000.00"),
+            date=selected_day,
+            transaction_type=Expense.INCOME,
+        )
+        Expense.objects.create(
+            owner=self.user,
+            title="Previous month",
+            category="Food",
+            amount=Decimal("500.00"),
+            date=self.month_start - timedelta(days=1),
+        )
+        other_user = User.objects.create_user(username="other-calendar-user")
+        Expense.objects.create(
+            owner=other_user,
+            title="Private expense",
+            category="Food",
+            amount=Decimal("800.00"),
+            date=selected_day,
+        )
+
+        response = self.client.get(f"/expenses/calendar/?month={self.today:%Y-%m}")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["month_total"], Decimal("35.50"))
+        self.assertEqual(response.context["spending_days"], 1)
+        calendar_days = [
+            day
+            for week in response.context["weeks"]
+            for day in week["days"]
+            if day is not None and day["date"] == selected_day
+        ]
+        self.assertEqual(len(calendar_days), 1)
+        self.assertEqual(calendar_days[0]["amount"], Decimal("35.50"))
+        self.assertEqual(calendar_days[0]["count"], 2)
+        self.assertIn(f"type=expense&from={selected_day:%Y-%m-%d}", calendar_days[0]["expenses_url"])
+
+
 class AuthenticationTests(TestCase):
     def test_private_pages_redirect_to_login(self):
         for path in (
@@ -276,6 +340,7 @@ class AuthenticationTests(TestCase):
             "/expenses/all/",
             "/expenses/settings/",
             "/expenses/notifications/",
+            "/expenses/calendar/",
             "/expenses/recurring/",
             "/expenses/goals/",
             "/expenses/profile/",
