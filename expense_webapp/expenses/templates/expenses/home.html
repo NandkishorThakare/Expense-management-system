@@ -21,6 +21,20 @@
         <div><p class="eyebrow">Before other spending · {{ current_month_label }}</p><strong>Set aside essentials first</strong><p>Income {{ essential_monthly_income|inr }} · Essentials {{ essential_monthly_reserve|inr }} · Left for other spending {{ essential_remaining|inr }}</p></div>
         <a class="secondary-button" href="{% url 'essential_expenses' %}">{% if essential_count %}Review plan{% else %}Set up essentials{% endif %} →</a>
       </section>
+      <section class="panel dashboard-attention" aria-label="Needs your attention">
+        <div class="panel-header"><div><p class="eyebrow">Your to-do list</p><h2>Needs your attention</h2></div><a class="text-link" href="{% url 'notifications' %}">All reminders →</a></div>
+        <div class="dashboard-attention-list">
+          {% for alert in dashboard_attention %}
+          <article class="dashboard-attention-item attention-{{ alert.tone }}">
+            <span class="attention-mark" aria-hidden="true">{% if alert.tone == "urgent" %}!{% else %}•{% endif %}</span>
+            <div class="attention-copy"><strong>{{ alert.title }}</strong><p>{{ alert.description }}</p></div>
+            <a class="text-link" href="{{ alert.action_url }}">{{ alert.action_label }} →</a>
+          </article>
+          {% empty %}
+          <div class="attention-empty"><span aria-hidden="true">✓</span><strong>All caught up</strong><p>Essentials, bills, and budget reminders needing action will appear here.</p></div>
+          {% endfor %}
+        </div>
+      </section>
       {% if demo_mode %}<div class="demo-warning" role="note"><strong>Public demo — don’t enter real financial information.</strong><span>This demo uses temporary hosting and data may be deleted.</span></div>{% endif %}
       <section class="dashboard-controls">
         <form method="get" class="month-picker">
@@ -34,7 +48,6 @@
           <button class="secondary-button" type="submit">Update</button>
         </form>
       </section>
-      {% if budget_alert %}<div class="budget-alert" role="status"><span>!</span><div><strong>Budget heads-up</strong><p>{{ budget_alert }}</p></div><a href="{% url 'finance_settings' %}?month={{ selected_month }}">Adjust budget →</a></div>{% endif %}
       <section class="summary-grid" aria-label="Period summary">
         <article class="summary-card balance-card"><div class="card-heading"><span>Period balance</span><span class="trend {% if remaining_balance >= 0 %}trend-calm{% endif %}">{{ period_label }}</span></div><strong class="big-value">{{ remaining_balance|inr }}</strong><p>Income minus expenses for this period</p><div class="progress-track"><span style="width:{{ budget_percentage }}%"></span></div><div class="balance-foot"><span>Monthly budget used</span><strong>{{ budget_percentage }}%</strong></div></article>
         <article class="summary-card"><div class="card-heading"><span>Total expenses</span><span class="summary-icon">↘</span></div><strong class="big-value">{{ period_spent|inr }}</strong><p>Total spent · {{ period_label }}</p><div class="mini-progress"><span style="width:{{ budget_percentage }}%"></span></div></article>
@@ -61,7 +74,7 @@
       </section>
       <section class="content-grid dashboard-lower">
         <article class="panel activity-panel"><div class="panel-header"><div><p class="eyebrow">The latest</p><h2>Recent expenses</h2></div><a class="text-link" href="{% url 'view_expenses' %}">All expenses →</a></div><div class="transaction-list">{% for expense in expenses %}<div class="transaction"><div class="category-icon">{% if expense.transaction_type == "income" %}↗{% else %}{{ expense.category|slice:":1"|upper }}{% endif %}</div><div class="transaction-name"><strong>{{ expense.category }}</strong><span>{{ expense.date|date:"M d, Y" }} · {{ expense.payment_method }}</span></div><strong class="amount {% if expense.transaction_type == 'income' %}income-amount{% endif %}">{% if expense.transaction_type == "income" %}+{% else %}−{% endif %}{{ expense.amount|inr }}</strong></div>{% empty %}<div class="empty-state"><span class="empty-illustration">＋</span><strong>No expenses yet</strong><span>Add income or expenses to see your history.</span><a class="text-link" href="{% url 'add_expense' %}">Add an expense →</a></div>{% endfor %}</div></article>
-        <article class="panel upcoming-panel"><div class="panel-header"><div><p class="eyebrow">Plan ahead</p><h2>Upcoming bills</h2></div><a class="text-link" href="{% url 'recurring_bills' %}">Manage →</a></div>{% for bill in upcoming_bills %}<div class="bill-summary-row"><span class="category-icon">{{ bill.category|slice:":1"|upper }}</span><div><strong>{{ bill.title }}</strong><small>Due {{ bill.next_due|date:"M d" }}</small></div><strong>{{ bill.amount|inr }}</strong></div>{% empty %}<div class="empty-state compact-empty"><strong>Nothing due soon</strong><span>Set recurring reminders for rent, subscriptions and paydays.</span><a class="text-link" href="{% url 'recurring_bills' %}">Set a reminder →</a></div>{% endfor %}</article>
+        <article class="panel upcoming-panel"><div class="panel-header"><div><p class="eyebrow">Plan ahead</p><h2>Coming later</h2><span class="period-label">Bills due in 8–14 days</span></div><a class="text-link" href="{% url 'recurring_bills' %}">Manage →</a></div>{% for bill in upcoming_bills %}<div class="bill-summary-row"><span class="category-icon">{{ bill.category|slice:":1"|upper }}</span><div><strong>{{ bill.title }}</strong><small>Due {{ bill.next_due|date:"M d" }}</small></div><strong>{{ bill.amount|inr }}</strong></div>{% empty %}<div class="empty-state compact-empty"><strong>No later bills scheduled</strong><span>Bills due within a week are listed above in Needs your attention.</span><a class="text-link" href="{% url 'recurring_bills' %}">Manage bills →</a></div>{% endfor %}</article>
       </section>
     </main>
   </div>

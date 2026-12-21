@@ -149,6 +149,51 @@ class ExpensesHomeViewTests(TestCase):
         self.assertEqual(response.context["budget_percentage"], 90)
         self.assertTrue(response.context["budget_alert"])
 
+    def test_dashboard_shows_essential_bill_and_budget_reminders_together(self):
+        today = timezone.localdate()
+        month_start = today.replace(day=1)
+        MonthlyBudget.objects.create(
+            owner=self.user,
+            month=month_start,
+            amount=Decimal("1000.00"),
+        )
+        Expense.objects.create(
+            owner=self.user,
+            title="Groceries",
+            category="Food",
+            amount=Decimal("850.00"),
+            date=today,
+        )
+        EssentialExpense.objects.create(
+            owner=self.user,
+            name="Electricity",
+            monthly_amount=Decimal("250.00"),
+            reminder_day=today.day,
+        )
+        RecurringBill.objects.create(
+            owner=self.user,
+            title="Internet",
+            category="Utilities",
+            amount=Decimal("75.00"),
+            next_due=today + timedelta(days=3),
+        )
+
+        response = self.client.get("/")
+
+        titles = [item["title"] for item in response.context["dashboard_attention"]]
+        self.assertIn("Priority reminder: Electricity", titles)
+        self.assertIn("You're close to your monthly budget", titles)
+        self.assertIn("Weekly spending is above your guide", titles)
+        self.assertIn("Bill reminder: Internet", titles)
+        self.assertContains(response, "Needs your attention")
+        self.assertContains(response, "Your to-do list")
+
+    def test_dashboard_shows_all_caught_up_when_no_reminders_need_action(self):
+        response = self.client.get("/")
+
+        self.assertEqual(response.context["dashboard_attention"], [])
+        self.assertContains(response, "All caught up")
+
     def test_inr_format_uses_indian_digit_grouping(self):
         self.assertEqual(inr(Decimal("1234567.89")), "₹12,34,567.89")
 

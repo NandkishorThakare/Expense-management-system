@@ -123,6 +123,119 @@ def _essential_plan_summary(owner, month_start, today=None):
     }
 
 
+def _financial_attention_items(
+    owner,
+    today,
+    monthly_spent,
+    weekly_spent,
+    monthly_budget,
+    essential_summary,
+):
+    weekly_guide = (monthly_budget / Decimal("4")).quantize(Decimal("0.01"))
+    alerts = []
+
+    if essential_summary["monthly_reserve"] > essential_summary["monthly_income"]:
+        alerts.append({
+            "tone": "urgent",
+            "title": "Essential expenses are higher than your income",
+            "description": (
+                f"Your monthly essentials total ₹{essential_summary['monthly_reserve']:,.2f}, "
+                f"which is ₹{abs(essential_summary['remaining_after_essentials']):,.2f} "
+                "more than your income. Review your plan before other spending."
+            ),
+            "action_label": "Review essentials",
+            "action_url": reverse("essential_expenses"),
+        })
+
+    for row in essential_summary["due_essentials"]:
+        expense = row["expense"]
+        if row["due_state"] == "overdue":
+            description = (
+                f"Your ₹{expense.monthly_amount:,.2f} monthly reserve was due "
+                f"on day {expense.reminder_day}. Mark it covered after setting it aside."
+            )
+            tone = "urgent"
+        elif row["due_date"] == today:
+            description = (
+                f"Set aside ₹{expense.monthly_amount:,.2f} for this month's priority expense."
+            )
+            tone = "warning"
+        else:
+            description = (
+                f"Due {row['due_date']:%b %d}. Set aside "
+                f"₹{expense.monthly_amount:,.2f} before other spending."
+            )
+            tone = "calm"
+        alerts.append({
+            "tone": tone,
+            "title": f"Priority reminder: {expense.name}",
+            "description": description,
+            "action_label": "Review essentials",
+            "action_url": reverse("essential_expenses"),
+        })
+
+    if monthly_spent >= monthly_budget:
+        title = "Monthly budget exceeded" if monthly_spent > monthly_budget else "Monthly budget reached"
+        alerts.append({
+            "tone": "urgent",
+            "title": title,
+            "description": (
+                f"You've spent ₹{monthly_spent:,.2f} of your "
+                f"₹{monthly_budget:,.2f} monthly budget."
+            ),
+            "action_label": "Review budget",
+            "action_url": reverse("finance_settings"),
+        })
+    elif monthly_spent >= monthly_budget * Decimal("0.8"):
+        alerts.append({
+            "tone": "warning",
+            "title": "You're close to your monthly budget",
+            "description": (
+                f"You've used 80% or more of your ₹{monthly_budget:,.2f} budget. "
+                f"₹{monthly_budget - monthly_spent:,.2f} is left."
+            ),
+            "action_label": "Review budget",
+            "action_url": reverse("finance_settings"),
+        })
+
+    if weekly_spent > weekly_guide:
+        alerts.append({
+            "tone": "warning",
+            "title": "Weekly spending is above your guide",
+            "description": (
+                f"You've spent ₹{weekly_spent:,.2f} this week. Your weekly guide is "
+                f"₹{weekly_guide:,.2f} (one quarter of your monthly budget)."
+            ),
+            "action_label": "Review expenses",
+            "action_url": reverse("view_expenses"),
+        })
+
+    bills_due = RecurringBill.objects.filter(
+        owner=owner,
+        is_active=True,
+        next_due__lte=today + timedelta(days=7),
+    ).order_by("next_due", "title")
+    for bill in bills_due:
+        if bill.next_due < today:
+            description = f"Overdue since {bill.next_due:%b %d}. Amount: ₹{bill.amount:,.2f}."
+            tone = "urgent"
+        elif bill.next_due == today:
+            description = f"Due today. Amount: ₹{bill.amount:,.2f}."
+            tone = "warning"
+        else:
+            description = f"Due {bill.next_due:%b %d}. Amount: ₹{bill.amount:,.2f}."
+            tone = "calm"
+        alerts.append({
+            "tone": tone,
+            "title": f"Bill reminder: {bill.title}",
+            "description": description,
+            "action_label": "View bills",
+            "action_url": reverse("recurring_bills"),
+        })
+
+    return alerts
+
+
 def _selected_month(request):
     raw_month = request.GET.get("month", "")
     try:
@@ -274,6 +387,7 @@ def home(request):
     upcoming_bills = RecurringBill.objects.filter(
         owner=request.user,
         is_active=True,
+        next_due__gt=today + timedelta(days=7),
         next_due__lte=today + timedelta(days=14),
     ).order_by("next_due")[:4]
     goals = SavingsGoal.objects.filter(owner=request.user)
@@ -300,6 +414,42 @@ def home(request):
     else:
         insight = "Your spending is within budget. You’re building a healthy money habit."
         budget_alert = ""
+
+    current_month_start = _month_start(today.year, today.month)
+    if current_month_start == month_start:
+        attention_month_spent = month_spent
+        attention_budget = budget_amount
+        attention_essentials = essential_summary
+    else:
+        current_month_end = _month_start(today.year, today.month, 1)
+        attention_month_spent = Expense.objects.filter(
+            owner=request.user,
+            transaction_type=Expense.EXPENSE,
+            date__gte=current_month_start,
+            date__lt=current_month_end,
+        ).aggregate(total=Sum("amount"))["total"] or Decimal("0")
+        current_monthly_budget = MonthlyBudget.objects.filter(
+            owner=request.user,
+            month=current_month_start,
+        ).first()
+        attention_budget = current_monthly_budget.amount if current_monthly_budget else MONTHLY_BUDGET
+        attention_essentials = _essential_plan_summary(request.user, current_month_start, today)
+
+    week_start = today - timedelta(days=today.weekday())
+    weekly_spent = Expense.objects.filter(
+        owner=request.user,
+        transaction_type=Expense.EXPENSE,
+        date__gte=week_start,
+        date__lte=today,
+    ).aggregate(total=Sum("amount"))["total"] or Decimal("0")
+    dashboard_attention = _financial_attention_items(
+        request.user,
+        today,
+        attention_month_spent,
+        weekly_spent,
+        attention_budget,
+        attention_essentials,
+    )
 
     context = {
         "demo_mode": settings.SPENDLY_DEMO_MODE,
@@ -333,6 +483,7 @@ def home(request):
         "category_chart_gradient": category_chart_gradient,
         "top_spending_category": top_spending_category,
         "upcoming_bills": upcoming_bills,
+        "dashboard_attention": dashboard_attention,
         "goals": goals_progress,
         "goal_count": goal_count,
         "insight": insight,
@@ -370,107 +521,15 @@ def notifications(request):
     ).first()
     monthly_budget = saved_budget.amount if saved_budget else MONTHLY_BUDGET
     weekly_guide = (monthly_budget / Decimal("4")).quantize(Decimal("0.01"))
-    alerts = []
     essential_summary = _essential_plan_summary(request.user, month_start, today)
-
-    if essential_summary["monthly_reserve"] > essential_summary["monthly_income"]:
-        alerts.append({
-            "tone": "urgent",
-            "title": "Essential expenses are higher than your income",
-            "description": (
-                f"Your monthly essentials total ₹{essential_summary['monthly_reserve']:,.2f}, "
-                f"which is ₹{abs(essential_summary['remaining_after_essentials']):,.2f} "
-                "more than your income. Review your plan before other spending."
-            ),
-            "action_label": "Review essentials",
-            "action_url": reverse("essential_expenses"),
-        })
-
-    for row in essential_summary["due_essentials"]:
-        expense = row["expense"]
-        if row["due_state"] == "overdue":
-            description = (
-                f"Your ₹{expense.monthly_amount:,.2f} monthly reserve was due "
-                f"on day {expense.reminder_day}. Mark it covered after setting it aside."
-            )
-            tone = "urgent"
-        elif row["due_date"] == today:
-            description = (
-                f"Set aside ₹{expense.monthly_amount:,.2f} for this month's priority expense."
-            )
-            tone = "warning"
-        else:
-            description = (
-                f"Due {row['due_date']:%b %d}. Set aside "
-                f"₹{expense.monthly_amount:,.2f} before other spending."
-            )
-            tone = "calm"
-        alerts.append({
-            "tone": tone,
-            "title": f"Priority reminder: {expense.name}",
-            "description": description,
-            "action_label": "Review essentials",
-            "action_url": reverse("essential_expenses"),
-        })
-
-    if monthly_spent >= monthly_budget:
-        title = "Monthly budget exceeded" if monthly_spent > monthly_budget else "Monthly budget reached"
-        alerts.append({
-            "tone": "urgent",
-            "title": title,
-            "description": (
-                f"You've spent ₹{monthly_spent:,.2f} of your "
-                f"₹{monthly_budget:,.2f} monthly budget."
-            ),
-            "action_label": "Review budget",
-            "action_url": reverse("finance_settings"),
-        })
-    elif monthly_spent >= monthly_budget * Decimal("0.8"):
-        alerts.append({
-            "tone": "warning",
-            "title": "You're close to your monthly budget",
-            "description": (
-                f"You've used 80% or more of your ₹{monthly_budget:,.2f} budget. "
-                f"₹{monthly_budget - monthly_spent:,.2f} is left."
-            ),
-            "action_label": "Review budget",
-            "action_url": reverse("finance_settings"),
-        })
-
-    if weekly_spent > weekly_guide:
-        alerts.append({
-            "tone": "warning",
-            "title": "Weekly spending is above your guide",
-            "description": (
-                f"You've spent ₹{weekly_spent:,.2f} this week. Your weekly guide is "
-                f"₹{weekly_guide:,.2f} (one quarter of your monthly budget)."
-            ),
-            "action_label": "Review expenses",
-            "action_url": reverse("view_expenses"),
-        })
-
-    bills_due = RecurringBill.objects.filter(
-        owner=request.user,
-        is_active=True,
-        next_due__lte=today + timedelta(days=7),
-    ).order_by("next_due", "title")
-    for bill in bills_due:
-        if bill.next_due < today:
-            description = f"Overdue since {bill.next_due:%b %d}. Amount: ₹{bill.amount:,.2f}."
-            tone = "urgent"
-        elif bill.next_due == today:
-            description = f"Due today. Amount: ₹{bill.amount:,.2f}."
-            tone = "warning"
-        else:
-            description = f"Due {bill.next_due:%b %d}. Amount: ₹{bill.amount:,.2f}."
-            tone = "calm"
-        alerts.append({
-            "tone": tone,
-            "title": f"Bill reminder: {bill.title}",
-            "description": description,
-            "action_label": "View bills",
-            "action_url": reverse("recurring_bills"),
-        })
+    alerts = _financial_attention_items(
+        request.user,
+        today,
+        monthly_spent,
+        weekly_spent,
+        monthly_budget,
+        essential_summary,
+    )
 
     return render(request, "expenses/notifications.html", {
         "demo_mode": settings.SPENDLY_DEMO_MODE,
