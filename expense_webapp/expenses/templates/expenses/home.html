@@ -31,9 +31,8 @@
         </form>
       </section>
       {% if budget_alert %}<div class="budget-alert" role="status"><span>!</span><div><strong>Budget heads-up</strong><p>{{ budget_alert }}</p></div><a href="{% url 'finance_settings' %}?month={{ selected_month }}">Adjust budget →</a></div>{% endif %}
-      <section class="summary-grid" aria-label="Monthly summary">
+      <section class="summary-grid" aria-label="Period summary">
         <article class="summary-card balance-card"><div class="card-heading"><span>Period balance</span><span class="trend {% if remaining_balance >= 0 %}trend-calm{% endif %}">{{ period_label }}</span></div><strong class="big-value">{{ remaining_balance|inr }}</strong><p>Income minus expenses for this period</p><div class="progress-track"><span style="width:{{ budget_percentage }}%"></span></div><div class="balance-foot"><span>Monthly budget used</span><strong>{{ budget_percentage }}%</strong></div></article>
-        <article class="summary-card"><div class="card-heading"><span>Total income</span><span class="summary-icon income-icon">↗</span></div><strong class="big-value">{{ period_income|inr }}</strong><p>{{ income_count }} income entr{{ income_count|pluralize:"y,ies" }} in this period</p><div class="stat-foot"><span class="stat-dot"></span>Money coming in</div></article>
         <article class="summary-card"><div class="card-heading"><span>Total expenses</span><span class="summary-icon">↘</span></div><strong class="big-value">{{ period_spent|inr }}</strong><p>Total spent · {{ period_label }}</p><div class="mini-progress"><span style="width:{{ budget_percentage }}%"></span></div></article>
       </section>
       <section class="content-grid">

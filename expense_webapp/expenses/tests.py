@@ -22,6 +22,7 @@ class ExpensesHomeViewTests(TestCase):
         self.assertContains(response, "Welcome, alex")
         self.assertContains(response, "Six-month overview")
         self.assertContains(response, "Where it goes")
+        self.assertNotContains(response, "Total income")
 
     def test_expenses_home_route_loads(self):
         response = self.client.get("/expenses/")
